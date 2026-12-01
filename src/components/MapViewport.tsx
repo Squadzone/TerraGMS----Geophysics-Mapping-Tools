@@ -2848,3 +2848,6 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       </div>
     );
   }
+);
+
+MapViewport.displayName = 'MapViewport';
