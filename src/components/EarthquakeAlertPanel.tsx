@@ -137,24 +137,24 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
   return (
     <div className="flex flex-col gap-4 p-4 max-w-5xl mx-auto w-full">
       {/* 01. Status Pemantauan Real-Time & Layanan Latar Belakang Android */}
-      <section className="border border-[#D3CFC3] dark:border-[#27312D] rounded-lg p-4 bg-[#FAF9F5] dark:bg-[#151A18] flex flex-col gap-3">
+      <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-100">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
               <BellRing
                 className={`w-4 h-4 shrink-0 ${
-                  alertConfig.enabled ? 'text-amber-600 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400'
+                  alertConfig.enabled ? 'text-[#B91C1C] dark:text-red-400' : 'text-[#1E40AF] dark:text-blue-400'
                 }`}
               />
               <span>Monitor Gempabumi Real-Time (BMKG)</span>
             </div>
-            <div className="mt-1 text-xs font-mono tabular-nums text-stone-600 dark:text-stone-400">
+            <div className="mt-1 text-xs font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
               {alertConfig.enabled ? (
-                <span className="text-teal-700 dark:text-teal-400 font-semibold">
-                  ● Aktif ({alertConfig.pollIntervalSec}s)
+                <span className="text-[#1E40AF] dark:text-blue-400 font-semibold">
+                  Aktif ({alertConfig.pollIntervalSec}s)
                 </span>
               ) : (
-                <span>○ Nonaktif</span>
+                <span>Nonaktif</span>
               )}
               {lastCheckedAt && (
                 <>
@@ -174,10 +174,10 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
               }
               onUpdateAlertConfig({ enabled: next });
             }}
-            className={`min-h-[42px] px-4 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border ${
+            className={`min-h-[42px] px-4 rounded text-xs font-semibold transition-colors whitespace-nowrap shrink-0 border ${
               alertConfig.enabled
-                ? 'bg-amber-600 hover:bg-amber-700 border-amber-700 text-white'
-                : 'bg-teal-700 hover:bg-teal-800 border-teal-800 text-white'
+                ? 'bg-[#B91C1C] hover:bg-red-800 border-[#B91C1C] text-white'
+                : 'bg-[#1E40AF] hover:bg-[#1E3A8A] border-[#1E40AF] dark:bg-blue-600 dark:hover:bg-blue-700 text-white'
             }`}
           >
             {alertConfig.enabled ? 'Matikan Monitor' : 'Aktifkan Monitor'}
@@ -185,12 +185,12 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
         </div>
 
         {(nativeStatus.isNativeAndroid || !nativeStatus.notificationGranted) && (
-          <div className="border-t border-[#D3CFC3] dark:border-[#27312D] pt-2.5 flex flex-wrap gap-2">
+          <div className="border-t border-[#CBD2D9] dark:border-[#2B3544] pt-2.5 flex flex-wrap gap-2">
             {!nativeStatus.notificationGranted && (
               <button
                 type="button"
                 onClick={handleRequestNotifications}
-                className="min-h-[36px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] text-xs font-medium text-stone-800 dark:text-stone-200 hover:border-teal-600"
+                className="min-h-[36px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF]"
               >
                 Izinkan Notifikasi
               </button>
@@ -199,7 +199,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
               <button
                 type="button"
                 onClick={handleRequestBatteryExemption}
-                className="min-h-[36px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] text-xs font-medium text-stone-800 dark:text-stone-200 hover:border-amber-600"
+                className="min-h-[36px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#B91C1C]"
               >
                 Kecualikan Optimasi Baterai
               </button>
@@ -208,17 +208,17 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
         )}
       </section>
 
-      <section className="border border-[#D3CFC3] dark:border-[#27312D] rounded-lg p-4 bg-[#FAF9F5] dark:bg-[#151A18] flex flex-col gap-3">
-        <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-          <Compass className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+      <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
+        <div className="text-sm font-semibold text-[#111827] dark:text-[#E6EDF3] flex items-center gap-2">
+          <Compass className="w-4 h-4 text-[#1E40AF] dark:text-blue-400" />
           <span>Cakupan Wilayah &amp; Ambang Peringatan</span>
         </div>
 
         <div>
-          <div className="text-xs text-stone-600 dark:text-stone-400 mb-1.5">
+          <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-1.5">
             Mode Target Pemantauan
           </div>
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-[#E8E5DC] dark:bg-[#090B0A] border border-[#D3CFC3] dark:border-[#27312D]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded bg-[#ECEDE8] dark:bg-[#10151B] border border-[#CBD2D9] dark:border-[#2B3544]">
             {TARGET_MODES.map((m) => (
               <button
                 key={m.id}
@@ -226,8 +226,8 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                 onClick={() => onUpdateAlertConfig({ targetMode: m.id })}
                 className={`min-h-[38px] rounded text-xs font-medium transition-colors whitespace-nowrap ${
                   alertConfig.targetMode === m.id
-                    ? 'bg-[#FAF9F5] dark:bg-[#1E2522] text-stone-900 dark:text-white border border-[#D3CFC3] dark:border-[#34403B]'
-                    : 'text-stone-600 dark:text-stone-400'
+                    ? 'bg-white dark:bg-[#1B222C] text-[#1E40AF] dark:text-blue-400 border border-[#CBD2D9] dark:border-[#2B3544]'
+                    : 'text-[#4B5563] dark:text-[#8B949E]'
                 }`}
               >
                 {m.label}
@@ -238,11 +238,11 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
 
         {/* Monitored Map Region Summary */}
         {(alertConfig.targetMode === 'region' || alertConfig.targetMode === 'both') && (
-          <div className="rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className="text-stone-700 dark:text-stone-300">
-              Region Aktif: <strong className="text-stone-900 dark:text-white">{regionName}</strong>
+          <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[#4B5563] dark:text-[#8B949E]">
+              Region Aktif: <strong className="text-[#111827] dark:text-[#E6EDF3]">{regionName}</strong>
             </span>
-            <span className="font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-400">
+            <span className="font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
               {region.west.toFixed(1)}°–{region.east.toFixed(1)}°E / {region.south.toFixed(1)}°–
               {region.north.toFixed(1)}°
             </span>
@@ -251,13 +251,13 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
 
         {/* User GPS Coordinate & Radius */}
         {(alertConfig.targetMode === 'gps-radius' || alertConfig.targetMode === 'both') && (
-          <div className="rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] p-3 flex flex-col gap-2.5 text-xs">
+          <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] p-3 flex flex-col gap-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-stone-800 dark:text-stone-200 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span className="font-medium text-[#111827] dark:text-[#E6EDF3] flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#B91C1C] dark:text-red-400" />
                 <span>Koordinat Referensi User</span>
                 {alertConfig.hasGpsFix && (
-                  <span className="font-mono text-[11px] text-teal-700 dark:text-teal-400">
+                  <span className="font-mono text-[11px] text-[#1E40AF] dark:text-blue-400">
                     · GPS Terkunci
                   </span>
                 )}
@@ -266,18 +266,18 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                 type="button"
                 onClick={handleAcquireGps}
                 disabled={gpsLoading}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-md bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors"
               >
                 <LocateFixed className="w-3.5 h-3.5" />
                 <span>{gpsLoading ? 'Membaca GPS…' : 'Ambil GPS Saat Ini'}</span>
               </button>
             </div>
 
-            {gpsError && <div className="text-[11px] text-red-600 dark:text-red-400">{gpsError}</div>}
+            {gpsError && <div className="text-[11px] text-[#B91C1C] dark:text-red-400">{gpsError}</div>}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="flex flex-col gap-1">
-                <span className="text-stone-500 dark:text-stone-400">Bujur (Lon)</span>
+                <span className="text-[#4B5563] dark:text-[#8B949E]">Bujur (Lon)</span>
                 <input
                   type="number"
                   step="0.001"
@@ -285,11 +285,11 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                   onChange={(e) =>
                     onUpdateAlertConfig({ userLon: Number(e.target.value), hasGpsFix: false })
                   }
-                  className="min-h-[38px] rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] px-2.5 font-mono tabular-nums"
+                  className="min-h-[38px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2.5 font-mono tabular-nums"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-stone-500 dark:text-stone-400">Lintang (Lat)</span>
+                <span className="text-[#4B5563] dark:text-[#8B949E]">Lintang (Lat)</span>
                 <input
                   type="number"
                   step="0.001"
@@ -297,17 +297,17 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                   onChange={(e) =>
                     onUpdateAlertConfig({ userLat: Number(e.target.value), hasGpsFix: false })
                   }
-                  className="min-h-[38px] rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] px-2.5 font-mono tabular-nums"
+                  className="min-h-[38px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2.5 font-mono tabular-nums"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-stone-500 dark:text-stone-400">
+                <span className="text-[#4B5563] dark:text-[#8B949E]">
                   Radius Alert ({alertConfig.radiusKm} km)
                 </span>
                 <select
                   value={alertConfig.radiusKm}
                   onChange={(e) => onUpdateAlertConfig({ radiusKm: Number(e.target.value) })}
-                  className="min-h-[38px] rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] px-2.5 font-mono"
+                  className="min-h-[38px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2.5 font-mono"
                 >
                   <option value={50}>50 km (Lokal)</option>
                   <option value={100}>100 km</option>
@@ -322,11 +322,11 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
 
         {/* Thresholds & Polling Settings */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] p-3 flex flex-col gap-2">
+          <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] p-3 flex flex-col gap-2">
             <div>
               <div className="flex justify-between mb-0.5">
-                <span className="text-stone-600 dark:text-stone-300">Magnitudo Minimum</span>
-                <span className="font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
+                <span className="text-[#4B5563] dark:text-[#8B949E]">Magnitudo Minimum</span>
+                <span className="font-mono tabular-nums font-semibold text-[#B91C1C] dark:text-red-400">
                   M {alertConfig.minMag.toFixed(1)}+
                 </span>
               </div>
@@ -343,8 +343,8 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
 
             <div>
               <div className="flex justify-between mb-0.5">
-                <span className="text-stone-600 dark:text-stone-300">Kedalaman Maksimum</span>
-                <span className="font-mono tabular-nums font-semibold text-teal-700 dark:text-teal-400">
+                <span className="text-[#4B5563] dark:text-[#8B949E]">Kedalaman Maksimum</span>
+                <span className="font-mono tabular-nums font-semibold text-[#1E40AF] dark:text-blue-400">
                   {alertConfig.maxDepth} km
                 </span>
               </div>
@@ -360,9 +360,9 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
             </div>
           </div>
 
-          <div className="rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] p-3 flex flex-col gap-2.5">
+          <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] p-3 flex flex-col gap-2.5">
             <div>
-              <div className="text-stone-600 dark:text-stone-300 mb-1">Feed BMKG</div>
+              <div className="text-[#4B5563] dark:text-[#8B949E] mb-1">Feed BMKG</div>
               <div className="grid grid-cols-3 gap-1">
                 {FEED_OPTIONS.map((f) => (
                   <button
@@ -371,8 +371,8 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                     onClick={() => onUpdateAlertConfig({ feed: f.id })}
                     className={`min-h-[32px] rounded text-[11px] font-medium border transition-colors ${
                       alertConfig.feed === f.id
-                        ? 'border-teal-700 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-400'
+                        ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     {f.label}
@@ -382,7 +382,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
             </div>
 
             <div>
-              <div className="text-stone-600 dark:text-stone-300 mb-1">Interval Polling</div>
+              <div className="text-[#4B5563] dark:text-[#8B949E] mb-1">Interval Polling</div>
               <div className="grid grid-cols-4 gap-1">
                 {POLL_INTERVALS.map((p) => (
                   <button
@@ -391,8 +391,8 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                     onClick={() => onUpdateAlertConfig({ pollIntervalSec: p.sec })}
                     className={`min-h-[32px] rounded font-mono text-[11px] border transition-colors ${
                       alertConfig.pollIntervalSec === p.sec
-                        ? 'border-teal-700 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-400'
+                        ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     {p.label}
@@ -409,10 +409,10 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
             <button
               type="button"
               onClick={() => onUpdateAlertConfig({ soundEnabled: !alertConfig.soundEnabled })}
-              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-md border text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded border text-xs font-medium ${
                 alertConfig.soundEnabled
-                  ? 'border-teal-700/50 bg-teal-700/10 text-teal-800 dark:text-teal-300'
-                  : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500'
+                  ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                  : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
               }`}
             >
               {alertConfig.soundEnabled ? (
@@ -426,10 +426,10 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
             <button
               type="button"
               onClick={() => onUpdateAlertConfig({ vibrateEnabled: !alertConfig.vibrateEnabled })}
-              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-md border text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded border text-xs font-medium ${
                 alertConfig.vibrateEnabled
-                  ? 'border-teal-700/50 bg-teal-700/10 text-teal-800 dark:text-teal-300'
-                  : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500'
+                  ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                  : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
               }`}
             >
               <span>Getar: {alertConfig.vibrateEnabled ? 'ON' : 'OFF'}</span>
@@ -441,7 +441,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
               type="button"
               onClick={onCheckNow}
               disabled={isCheckingNow}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] text-xs font-semibold text-stone-800 dark:text-stone-200 hover:border-teal-600 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] text-xs font-semibold text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isCheckingNow ? 'animate-spin' : ''}`} />
               <span>{isCheckingNow ? 'Memeriksa…' : 'Cek BMKG Sekarang'}</span>
@@ -450,7 +450,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
             <button
               type="button"
               onClick={onSimulateAlert}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-md bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded bg-[#B91C1C] hover:bg-red-800 text-xs font-semibold text-white transition-colors"
             >
               <Bell className="w-3.5 h-3.5" />
               <span>Uji Notifikasi &amp; Alarm</span>
@@ -459,12 +459,12 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
         </div>
       </section>
 
-      <section className="border border-[#D3CFC3] dark:border-[#27312D] rounded-lg p-4 bg-[#FAF9F5] dark:bg-[#151A18] flex flex-col gap-3">
+      <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+          <div className="text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
             Log Peringatan Gempa ({alerts.length})
             {unreadCount > 0 && (
-              <span className="ml-2 font-mono text-xs text-amber-600 dark:text-amber-400">
+              <span className="ml-2 font-mono text-xs text-[#B91C1C] dark:text-red-400">
                 · {unreadCount} baru
               </span>
             )}
@@ -475,7 +475,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
               <button
                 type="button"
                 onClick={onMarkAllRead}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-xs font-medium text-stone-700 dark:text-stone-300 hover:border-teal-600"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded border border-[#CBD2D9] dark:border-[#2B3544] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF]"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>Tandai Dibaca</span>
@@ -485,7 +485,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
               <button
                 type="button"
                 onClick={onClearAlerts}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-xs font-medium text-stone-600 dark:text-stone-400 hover:text-red-600"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded border border-[#CBD2D9] dark:border-[#2B3544] text-xs font-medium text-[#4B5563] dark:text-[#8B949E] hover:text-[#B91C1C] dark:hover:text-red-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Bersihkan</span>
@@ -495,11 +495,11 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
         </div>
 
         {alerts.length === 0 ? (
-          <div className="rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] p-5 text-center text-xs text-stone-500 dark:text-stone-400">
+          <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] p-5 text-center text-xs text-[#4B5563] dark:text-[#8B949E]">
             Belum ada peringatan tercatat.
           </div>
         ) : (
-          <div className="divide-y divide-[#D3CFC3] dark:divide-[#27312D] border border-[#D3CFC3] dark:border-[#27312D] rounded-md overflow-hidden bg-[#F3F1EC] dark:bg-[#0D100F]">
+          <div className="divide-y divide-[#CBD2D9] dark:divide-[#2B3544] border border-[#CBD2D9] dark:border-[#2B3544] rounded overflow-hidden bg-[#ECEDE8] dark:bg-[#10151B]">
             {alerts.map((item) => {
               const eq = item.event;
               const isSevere = eq.mag >= 6.0;
@@ -508,7 +508,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                 <div
                   key={item.id}
                   className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    !item.read ? 'bg-amber-500/8' : ''
+                    !item.read ? 'bg-[#B91C1C]/5 dark:bg-red-500/10' : ''
                   }`}
                 >
                   <div className="min-w-0 flex-1">
@@ -516,18 +516,18 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                       <span
                         className={`font-mono tabular-nums font-bold ${
                           isSevere
-                            ? 'text-red-600 dark:text-red-400'
+                            ? 'text-[#B91C1C] dark:text-red-400'
                             : isModerate
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-teal-700 dark:text-teal-400'
+                            ? 'text-[#B45309] dark:text-amber-400'
+                            : 'text-[#1E40AF] dark:text-blue-400'
                         }`}
                       >
                         M {eq.mag.toFixed(1)}
                       </span>
-                      <span className="font-semibold text-stone-900 dark:text-stone-100 truncate">
+                      <span className="font-semibold text-[#111827] dark:text-[#E6EDF3] truncate">
                         {eq.place}
                       </span>
-                      <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
+                      <span className="font-mono text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                         · {item.matchedBy === 'both'
                           ? 'Region & GPS'
                           : item.matchedBy === 'gps-radius'
@@ -538,7 +538,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                       </span>
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                       <span>
                         {formatCoord(eq.lat, 'lat')}, {formatCoord(eq.lon, 'lon')}
                       </span>
@@ -549,7 +549,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                         </span>
                       )}
                       {item.pgaGal !== undefined && (
-                        <span className="text-amber-700 dark:text-amber-400">
+                        <span className="text-[#B45309] dark:text-amber-400">
                           PGA {item.pgaGal.toFixed(1)} gal · MMI {item.mmiEstimate}
                         </span>
                       )}
@@ -560,7 +560,7 @@ export const EarthquakeAlertPanel: React.FC<EarthquakeAlertPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => onFocusEarthquake(eq)}
-                    className="min-h-[36px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] text-xs font-semibold text-stone-800 dark:text-stone-200 hover:border-teal-600 whitespace-nowrap shrink-0"
+                    className="min-h-[36px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-xs font-semibold text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] whitespace-nowrap shrink-0"
                   >
                     Fokus di Peta
                   </button>

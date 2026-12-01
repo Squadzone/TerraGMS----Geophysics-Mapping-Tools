@@ -111,7 +111,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   };
 
   return (
-    <div className="flex flex-col divide-y divide-[#D3CFC3] dark:divide-[#27312D]">
+    <div className="flex flex-col divide-y divide-[#CBD2D9] dark:divide-[#2B3544]">
       {/* 01. Wilayah, Basemap & Proyeksi */}
       <section className="p-4">
         <button
@@ -119,8 +119,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           onClick={() => toggle('region')}
           className="w-full flex items-center justify-between min-h-[44px] text-left"
         >
-          <span className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-100">
-            <Globe2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+          <span className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
+            <Globe2 className="w-4 h-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
             <span>Wilayah, Peta Dasar &amp; Proyeksi</span>
           </span>
           {openSection === 'region' ? (
@@ -133,17 +133,17 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
         {openSection === 'region' && (
           <div className="mt-3 flex flex-col gap-4">
             <label className="flex flex-col gap-1 text-xs">
-              <span className="text-stone-500 dark:text-stone-400">Judul Peta</span>
+              <span className="text-[#4B5563] dark:text-[#8B949E]">Judul Peta</span>
               <input
                 type="text"
                 value={config.title}
                 onChange={(e) => onUpdateConfig({ title: e.target.value })}
-                className="min-h-[42px] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-3 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-teal-600"
+                className="min-h-[42px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-3 text-sm text-[#111827] dark:text-[#E6EDF3] focus:outline-none focus:border-[#1E40AF] dark:focus:border-blue-400"
               />
             </label>
 
             <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400 mb-2">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-2">
                 Peta Dasar
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -157,10 +157,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                         ...(bm.id === 'gmt-terrain' ? { showTopography: true } : {}),
                       })
                     }
-                    className={`px-2.5 py-2 min-h-[40px] rounded-lg border text-xs font-medium text-left transition-colors truncate ${
+                    className={`px-2.5 py-2 min-h-[40px] rounded border text-xs font-medium text-left transition-colors truncate ${
                       config.basemap === bm.id
-                        ? 'border-teal-600 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-700 dark:text-stone-300'
+                        ? 'border-[#1E40AF] dark:border-blue-500 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#1E40AF] dark:text-blue-300'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#111827] dark:text-[#E6EDF3] hover:border-[#9CA3AF]'
                     }`}
                   >
                     {bm.label}
@@ -170,7 +170,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400 mb-2">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-2">
                 Preset Wilayah Tektonik Indonesia
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5 max-h-52 overflow-y-auto pr-1">
@@ -181,14 +181,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                       key={preset.id}
                       type="button"
                       onClick={() => onSelectPreset(preset)}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 min-h-[44px] rounded-lg border text-left transition-colors ${
+                      className={`flex items-center justify-between gap-2 px-3 py-2 min-h-[44px] rounded border text-left transition-colors ${
                         active
-                          ? 'border-teal-600 bg-teal-700/10 text-stone-900 dark:text-white'
-                          : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#0D100F] text-stone-700 dark:text-stone-300 hover:border-stone-300 dark:hover:border-stone-700'
+                          ? 'border-[#1E40AF] dark:border-blue-500 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#111827] dark:text-white'
+                          : 'border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] text-[#111827] dark:text-[#E6EDF3] hover:border-[#9CA3AF] dark:hover:border-[#4B5563]'
                       }`}
                     >
                       <span className="text-xs font-semibold truncate">{preset.name}</span>
-                      <span className="text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E] shrink-0">
                         {preset.subtitle.split('·')[0].trim()}
                       </span>
                     </button>
@@ -198,14 +198,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 mb-1.5">
+              <div className="flex items-center justify-between text-xs text-[#4B5563] dark:text-[#8B949E] mb-1.5">
                 <span>Batas Koordinat Wilayah</span>
                 <span className="font-mono tabular-nums text-[11px]">
                   {config.region.west.toFixed(1)}/{config.region.east.toFixed(1)}/{config.region.south.toFixed(1)}/{config.region.north.toFixed(1)}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-1 text-[11px] text-stone-500 dark:text-stone-400">
+                <label className="flex flex-col gap-1 text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                   <span>Barat (BT)</span>
                   <input
                     type="number"
@@ -214,10 +214,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     max={160}
                     value={config.region.west}
                     onChange={(e) => updateBound('west', e.target.value)}
-                    className="min-h-[40px] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-2.5 text-xs font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                    className="min-h-[40px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-2.5 text-xs font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3]"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] text-stone-500 dark:text-stone-400">
+                <label className="flex flex-col gap-1 text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                   <span>Timur (BT)</span>
                   <input
                     type="number"
@@ -226,10 +226,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     max={160}
                     value={config.region.east}
                     onChange={(e) => updateBound('east', e.target.value)}
-                    className="min-h-[40px] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-2.5 text-xs font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                    className="min-h-[40px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-2.5 text-xs font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3]"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] text-stone-500 dark:text-stone-400">
+                <label className="flex flex-col gap-1 text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                   <span>Selatan (LS)</span>
                   <input
                     type="number"
@@ -238,10 +238,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     max={22}
                     value={config.region.south}
                     onChange={(e) => updateBound('south', e.target.value)}
-                    className="min-h-[40px] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-2.5 text-xs font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                    className="min-h-[40px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-2.5 text-xs font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3]"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-[11px] text-stone-500 dark:text-stone-400">
+                <label className="flex flex-col gap-1 text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                   <span>Utara (LU)</span>
                   <input
                     type="number"
@@ -250,14 +250,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     max={22}
                     value={config.region.north}
                     onChange={(e) => updateBound('north', e.target.value)}
-                    className="min-h-[40px] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#F3F1EC] dark:bg-[#0D100F] px-2.5 text-xs font-mono tabular-nums text-stone-900 dark:text-stone-100"
+                    className="min-h-[40px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-2.5 text-xs font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3]"
                   />
                 </label>
               </div>
             </div>
 
             <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400 mb-1.5">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-1.5">
                 Proyeksi Peta Ekspor
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -266,10 +266,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => onUpdateConfig({ projection: p.id })}
-                    className={`flex items-center justify-between px-2.5 py-2 min-h-[40px] rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`flex items-center justify-between px-2.5 py-2 min-h-[40px] rounded border text-xs font-medium transition-colors whitespace-nowrap ${
                       config.projection === p.id
-                        ? 'border-teal-600 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-700 dark:text-stone-300'
+                        ? 'border-[#1E40AF] dark:border-blue-500 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#1E40AF] dark:text-blue-300'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#111827] dark:text-[#E6EDF3]'
                     }`}
                   >
                     <span className="truncate">{p.label}</span>
@@ -280,19 +280,19 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400 mb-1.5">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-1.5">
                 Gaya Bingkai Ekspor
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#E8E5DC] dark:bg-[#0D100F] border border-[#D3CFC3] dark:border-[#27312D]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded bg-[#ECEDE8] dark:bg-[#10151B] border border-[#CBD2D9] dark:border-[#2B3544]">
                 {FRAMES.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     onClick={() => onUpdateConfig({ frameStyle: f.id })}
-                    className={`min-h-[36px] rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`min-h-[36px] rounded text-xs font-medium transition-colors whitespace-nowrap ${
                       config.frameStyle === f.id
-                        ? 'bg-[#FAF9F5] dark:bg-[#1E2522] text-stone-900 dark:text-white'
-                        : 'text-stone-600 dark:text-stone-400'
+                        ? 'bg-white dark:bg-[#1B222C] text-[#111827] dark:text-white border border-[#CBD2D9] dark:border-[#2B3544]'
+                        : 'text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     {f.label}
@@ -311,8 +311,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           onClick={() => toggle('topo')}
           className="w-full flex items-center justify-between min-h-[44px] text-left"
         >
-          <span className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-100">
-            <Layers className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+          <span className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
+            <Layers className="w-4 h-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
             <span>Topografi, Batimetri &amp; Sesar</span>
           </span>
           {openSection === 'topo' ? (
@@ -345,16 +345,16 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     onClick={() =>
                       onUpdateConfig({ [item.key]: !active } as Partial<MapConfig>)
                     }
-                    className={`flex items-center justify-between px-3 min-h-[42px] rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`flex items-center justify-between px-3 min-h-[42px] rounded border text-xs font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'border-teal-600/60 bg-teal-700/12 text-stone-900 dark:text-white'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500 dark:text-stone-400'
+                        ? 'border-[#1E40AF]/60 dark:border-blue-500/60 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#111827] dark:text-white'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     <span className="truncate">{item.label}</span>
                     <span
                       className={`font-mono text-[10px] ${
-                        active ? 'text-teal-700 dark:text-teal-400' : 'text-stone-400'
+                        active ? 'text-[#1E40AF] dark:text-blue-400' : 'text-[#9CA3AF]'
                       }`}
                     >
                       {active ? 'ON' : 'OFF'}
@@ -365,7 +365,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             <div>
-              <div className="text-xs text-stone-500 dark:text-stone-400 mb-2">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E] mb-2">
                 Palet Warna Elevasi (CPT)
               </div>
               <div className="flex flex-col gap-1.5">
@@ -376,17 +376,17 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                       key={cpt.id}
                       type="button"
                       onClick={() => onUpdateConfig({ cpt: cpt.id })}
-                      className={`flex items-center gap-3 px-3 py-2 min-h-[44px] rounded-lg border text-left transition-colors ${
+                      className={`flex items-center gap-3 px-3 py-2 min-h-[44px] rounded border text-left transition-colors ${
                         active
-                          ? 'border-teal-600 bg-teal-700/10'
-                          : 'border-[#D3CFC3] dark:border-[#27312D] hover:border-stone-300 dark:hover:border-stone-700'
+                          ? 'border-[#1E40AF] dark:border-blue-500 bg-[#1E40AF]/10 dark:bg-blue-500/15'
+                          : 'border-[#CBD2D9] dark:border-[#2B3544] hover:border-[#9CA3AF] dark:hover:border-[#4B5563]'
                       }`}
                     >
                       <span
-                        className="w-16 h-3.5 rounded shrink-0 border border-black/20"
+                        className="w-16 h-3.5 rounded-sm shrink-0 border border-black/20"
                         style={{ background: buildCptGradientCss(cpt.id) }}
                       />
-                      <span className="text-xs font-semibold text-stone-800 dark:text-stone-200">
+                      <span className="text-xs font-semibold text-[#111827] dark:text-[#E6EDF3]">
                         {cpt.name}
                       </span>
                     </button>
@@ -396,11 +396,11 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             {config.hillshade && config.showTopography && (
-              <div className="flex flex-col gap-3 border border-[#D3CFC3] dark:border-[#27312D] rounded-lg p-3 bg-[#F3F1EC] dark:bg-[#0D100F]">
+              <div className="flex flex-col gap-3 border border-[#CBD2D9] dark:border-[#2B3544] rounded p-3 bg-[#ECEDE8] dark:bg-[#10151B]">
                 <div>
                   <div className="flex justify-between text-xs mb-0.5">
-                    <span className="text-stone-600 dark:text-stone-300">Azimuth Pencahayaan</span>
-                    <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                    <span className="text-[#4B5563] dark:text-[#8B949E]">Azimuth Pencahayaan</span>
+                    <span className="font-mono tabular-nums text-[#1E40AF] dark:text-blue-400">
                       {config.sunAzimuth}°
                     </span>
                   </div>
@@ -415,8 +415,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 </div>
                 <div>
                   <div className="flex justify-between text-xs mb-0.5">
-                    <span className="text-stone-600 dark:text-stone-300">Sudut Elevasi Matahari</span>
-                    <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                    <span className="text-[#4B5563] dark:text-[#8B949E]">Sudut Elevasi Matahari</span>
+                    <span className="font-mono tabular-nums text-[#1E40AF] dark:text-blue-400">
                       {config.sunAltitude}°
                     </span>
                   </div>
@@ -431,8 +431,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 </div>
                 <div>
                   <div className="flex justify-between text-xs mb-0.5">
-                    <span className="text-stone-600 dark:text-stone-300">Eksagerasi Relief</span>
-                    <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                    <span className="text-[#4B5563] dark:text-[#8B949E]">Eksagerasi Relief</span>
+                    <span className="font-mono tabular-nums text-[#1E40AF] dark:text-blue-400">
                       {config.exaggeration.toFixed(1)}×
                     </span>
                   </div>
@@ -459,14 +459,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           onClick={() => toggle('seis')}
           className="w-full flex items-center justify-between min-h-[44px] text-left"
         >
-          <span className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-100">
-            <RefreshCw className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+          <span className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
+            <RefreshCw className="w-4 h-4 text-[#1E40AF] dark:text-blue-400 shrink-0" />
             <span>Seismisitas Live BMKG</span>
           </span>
           {openSection === 'seis' ? (
-            <ChevronDown className="w-4 h-4 text-stone-400" />
+            <ChevronDown className="w-4 h-4 text-[#9CA3AF]" />
           ) : (
-            <ChevronRight className="w-4 h-4 text-stone-400" />
+            <ChevronRight className="w-4 h-4 text-[#9CA3AF]" />
           )}
         </button>
 
@@ -476,10 +476,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdateConfig({ showSeismicity: !config.showSeismicity })}
-                className={`min-h-[42px] px-3 rounded-lg border text-xs font-medium transition-colors ${
+                className={`min-h-[42px] px-3 rounded border text-xs font-medium transition-colors ${
                   config.showSeismicity
-                    ? 'border-teal-600/60 bg-teal-700/12 text-stone-900 dark:text-white'
-                    : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500 dark:text-stone-400'
+                    ? 'border-[#1E40AF]/60 dark:border-blue-500/60 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#111827] dark:text-white'
+                    : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                 }`}
               >
                 Episenter: {config.showSeismicity ? 'ON' : 'OFF'}
@@ -489,10 +489,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 onClick={() =>
                   onUpdateConfig({ showFocalMechanisms: !config.showFocalMechanisms })
                 }
-                className={`min-h-[42px] px-3 rounded-lg border text-xs font-medium transition-colors ${
+                className={`min-h-[42px] px-3 rounded border text-xs font-medium transition-colors ${
                   config.showFocalMechanisms
-                    ? 'border-teal-600/60 bg-teal-700/12 text-stone-900 dark:text-white'
-                    : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500 dark:text-stone-400'
+                    ? 'border-[#1E40AF]/60 dark:border-blue-500/60 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#111827] dark:text-white'
+                    : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                 }`}
               >
                 Focal Mechanism: {config.showFocalMechanisms ? 'ON' : 'OFF'}
@@ -500,10 +500,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="text-xs text-stone-500 dark:text-stone-400">
+              <div className="text-xs text-[#4B5563] dark:text-[#8B949E]">
                 Sumber Data BMKG Indonesia
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#E8E5DC] dark:bg-[#0D100F] border border-[#D3CFC3] dark:border-[#27312D]">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded bg-[#ECEDE8] dark:bg-[#10151B] border border-[#CBD2D9] dark:border-[#2B3544]">
                 {BMKG_FEEDS.map((f) => (
                   <button
                     key={f.id}
@@ -512,10 +512,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                       onChangeBmkgFeed(f.id);
                       onFetchBmkg(f.id);
                     }}
-                    className={`min-h-[36px] rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`min-h-[36px] rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                       bmkgFeed === f.id
-                        ? 'bg-[#FAF9F5] dark:bg-[#1E2522] text-stone-900 dark:text-white'
-                        : 'text-stone-600 dark:text-stone-400'
+                        ? 'bg-white dark:bg-[#1B222C] text-[#111827] dark:text-white border border-[#CBD2D9] dark:border-[#2B3544]'
+                        : 'text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     {f.label}
@@ -527,14 +527,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeVerifiedOnly(!verifiedOnly)}
-                  className={`flex items-center justify-between px-3 min-h-[40px] rounded-lg border text-xs font-medium transition-colors ${
+                  className={`flex items-center justify-between px-3 min-h-[40px] rounded border text-xs font-medium transition-colors ${
                     verifiedOnly
-                      ? 'border-teal-600/60 bg-teal-700/12 text-stone-900 dark:text-white'
-                      : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500 dark:text-stone-400'
+                      ? 'border-[#1E40AF]/60 dark:border-blue-500/60 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#111827] dark:text-white'
+                      : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                   }`}
                 >
                   <span>Hanya Status Manual (M)</span>
-                  <span className="font-mono text-[10px] text-teal-700 dark:text-teal-400">
+                  <span className="font-mono text-[10px] text-[#1E40AF] dark:text-blue-400">
                     {verifiedOnly ? 'ON' : 'OFF'}
                   </span>
                 </button>
@@ -544,20 +544,22 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 type="button"
                 disabled={isFetchingBmkg}
                 onClick={() => onFetchBmkg()}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full rounded bg-[#1E40AF] hover:bg-[#1E3A8A] disabled:opacity-60 text-white text-xs font-semibold transition-colors"
               >
                 <RefreshCw className={`w-4 h-4 ${isFetchingBmkg ? 'animate-spin' : ''}`} />
                 <span>{isFetchingBmkg ? 'Mengambil Data BMKG…' : 'Ambil Data BMKG Live'}</span>
               </button>
 
-              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-500 dark:text-stone-400">
+              <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
                 <span>
                   Tampil {visibleCount} / {eventCount} event
                 </span>
                 {bmkgStatus.type !== 'idle' && (
                   <span
                     className={
-                      bmkgStatus.type === 'error' ? 'text-rose-500' : 'text-emerald-500'
+                      bmkgStatus.type === 'error'
+                        ? 'text-[#B91C1C] dark:text-red-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
                     }
                   >
                     {bmkgStatus.message}
@@ -566,11 +568,11 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 border border-[#D3CFC3] dark:border-[#27312D] rounded-lg p-3 bg-[#F3F1EC] dark:bg-[#0D100F]">
+            <div className="flex flex-col gap-3 border border-[#CBD2D9] dark:border-[#2B3544] rounded p-3 bg-[#ECEDE8] dark:bg-[#10151B]">
               <div>
                 <div className="flex justify-between text-xs mb-0.5">
-                  <span className="text-stone-600 dark:text-stone-300">Magnitude Minimum</span>
-                  <span className="font-mono tabular-nums font-semibold text-teal-700 dark:text-teal-400">
+                  <span className="text-[#4B5563] dark:text-[#8B949E]">Magnitude Minimum</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#1E40AF] dark:text-blue-400">
                     M {config.minMag.toFixed(1)}+
                   </span>
                 </div>
@@ -587,8 +589,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
               <div>
                 <div className="flex justify-between text-xs mb-0.5">
-                  <span className="text-stone-600 dark:text-stone-300">Kedalaman Maksimum</span>
-                  <span className="font-mono tabular-nums font-semibold text-teal-700 dark:text-teal-400">
+                  <span className="text-[#4B5563] dark:text-[#8B949E]">Kedalaman Maksimum</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#1E40AF] dark:text-blue-400">
                     {config.maxDepth} km
                   </span>
                 </div>
@@ -605,8 +607,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
               <div>
                 <div className="flex justify-between text-xs mb-0.5">
-                  <span className="text-stone-600 dark:text-stone-300">Skala Simbol</span>
-                  <span className="font-mono tabular-nums font-semibold text-teal-700 dark:text-teal-400">
+                  <span className="text-[#4B5563] dark:text-[#8B949E]">Skala Simbol</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#1E40AF] dark:text-blue-400">
                     {config.eqScale.toFixed(1)}×
                   </span>
                 </div>
@@ -629,26 +631,26 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                   setCsvFeedback(null);
                   setShowCsvModal((v) => !v);
                 }}
-                className="inline-flex items-center justify-center gap-2 min-h-[42px] w-full rounded-lg border border-[#D3CFC3] dark:border-[#27312D] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-600 transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] w-full rounded border border-[#CBD2D9] dark:border-[#2B3544] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 transition-colors"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Impor Katalog CSV / Stasiun</span>
               </button>
 
               {showCsvModal && (
-                <div className="mt-2 flex flex-col gap-2 rounded-lg border border-[#D3CFC3] dark:border-[#27312D] p-3 bg-[#F3F1EC] dark:bg-[#0D100F]">
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
+                <div className="mt-2 flex flex-col gap-2 rounded border border-[#CBD2D9] dark:border-[#2B3544] p-3 bg-[#ECEDE8] dark:bg-[#10151B]">
+                  <div className="text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                     Format: <span className="font-mono">lon, lat, depth_km, mag, wilayah</span>
                   </div>
                   <textarea
                     rows={4}
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
-                    className="w-full rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] p-2 text-xs font-mono text-stone-900 dark:text-stone-100"
+                    className="w-full rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-2 text-xs font-mono text-[#111827] dark:text-[#E6EDF3]"
                   />
                   <div className="flex items-center justify-between gap-2">
                     {csvFeedback && (
-                      <span className="text-[11px] text-emerald-500 font-medium">
+                      <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
                         {csvFeedback}
                       </span>
                     )}
@@ -660,7 +662,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                           added > 0 ? `${added} event dimuat` : 'Format baris tidak valid'
                         );
                       }}
-                      className="ml-auto min-h-[38px] px-3 rounded-lg bg-stone-900 dark:bg-teal-700 text-white text-xs font-semibold"
+                      className="ml-auto min-h-[38px] px-3 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-xs font-semibold"
                     >
                       Muat Data
                     </button>

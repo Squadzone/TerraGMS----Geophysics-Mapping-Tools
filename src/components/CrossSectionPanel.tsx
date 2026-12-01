@@ -163,21 +163,21 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
           <button
             type="button"
             onClick={() => onChange({ ...crossSection, enabled: !crossSection.enabled })}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               crossSection.enabled
-                ? 'border-teal-700/60 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-700 dark:text-stone-300'
+                ? 'border-[#1E40AF]/60 dark:border-blue-500/60 bg-[#1E40AF]/10 dark:bg-blue-500/15 text-[#1E40AF] dark:text-blue-300'
+                : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
             }`}
           >
             {crossSection.enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             <span>{crossSection.enabled ? 'Transek Aktif' : 'Tampilkan Transek'}</span>
           </button>
 
-          <div className="text-xs font-mono tabular-nums text-stone-600 dark:text-stone-400">
+          <div className="text-xs font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
             Panjang {Math.round(totalKm)} km · Az {azimuth}° · {projectedEvents.length} hiposenter (swath ±
             {Math.round(crossSection.widthKm / 2)} km)
             {slabTrend && (
-              <span className="ml-2 text-teal-700 dark:text-teal-400 font-semibold">
+              <span className="ml-2 text-[#1E40AF] dark:text-blue-400 font-semibold">
                 · Dip Slab ~{slabTrend.dipDeg}°
               </span>
             )}
@@ -188,21 +188,21 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
           <button
             type="button"
             onClick={() => onPickEndpoint('A')}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-600 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 transition-colors whitespace-nowrap shrink-0"
           >
-            <Crosshair className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            <Crosshair className="w-3.5 h-3.5 text-[#1E40AF] dark:text-blue-400" />
             <span>Pilih A</span>
           </button>
           <button
             type="button"
             onClick={() => onPickEndpoint('B')}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-600 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 transition-colors whitespace-nowrap shrink-0"
           >
-            <Crosshair className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            <Crosshair className="w-3.5 h-3.5 text-[#1E40AF] dark:text-blue-400" />
             <span>Pilih A&apos;</span>
           </button>
 
-          <label className="flex items-center gap-2 text-xs text-stone-600 dark:text-stone-400">
+          <label className="flex items-center gap-2 text-xs text-[#4B5563] dark:text-[#8B949E]">
             <span className="whitespace-nowrap">Lebar Swath (km)</span>
             <input
               type="number"
@@ -213,14 +213,14 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
               onChange={(e) =>
                 onChange({ ...crossSection, widthKm: Math.max(20, Number(e.target.value) || 200) })
               }
-              className="w-20 min-h-[40px] rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#0D100F] px-2 font-mono tabular-nums text-stone-900 dark:text-stone-100"
+              className="w-20 min-h-[40px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] px-2 font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3]"
             />
           </label>
 
           <button
             type="button"
             onClick={handleExportSvg}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-600 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>SVG</span>
@@ -228,7 +228,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
         </div>
       </div>
 
-      <div className="w-full overflow-x-auto border border-[#D3CFC3] dark:border-[#27312D] rounded-lg bg-[#FAF9F5] dark:bg-[#0D100F] p-2">
+      <div className="w-full overflow-x-auto border border-[#CBD2D9] dark:border-[#2B3544] rounded-md bg-white dark:bg-[#10151B] p-2">
         <svg ref={svgRef} viewBox={`0 0 ${svgW} ${svgH}`} className="w-full min-w-[440px] h-auto block">
           {depthTicks.map((d) => {
             const y = padT + (d / depthScaleMax) * plotH;
@@ -240,14 +240,14 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
                   x2={padL + plotW}
                   y2={y}
                   stroke="currentColor"
-                  className="text-stone-300 dark:text-[#27312D]"
+                  className="text-[#CBD2D9] dark:text-[#2B3544]"
                   strokeDasharray={d === 0 ? undefined : '3 3'}
                 />
                 <text
                   x={padL - 8}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-stone-600 dark:fill-stone-400 text-[10px] font-mono"
+                  className="fill-[#4B5563] dark:fill-[#8B949E] text-[10px] font-mono"
                 >
                   {d}
                 </text>
@@ -265,14 +265,14 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
                   x2={x}
                   y2={padT + plotH}
                   stroke="currentColor"
-                  className="text-stone-300 dark:text-[#27312D]"
+                  className="text-[#CBD2D9] dark:text-[#2B3544]"
                   strokeDasharray="3 3"
                 />
                 <text
                   x={x}
                   y={padT + plotH + 16}
                   textAnchor="middle"
-                  className="fill-stone-600 dark:fill-stone-400 text-[10px] font-mono"
+                  className="fill-[#4B5563] dark:fill-[#8B949E] text-[10px] font-mono"
                 >
                   {km} km
                 </text>
@@ -290,7 +290,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
                   y1={y}
                   x2={padL + plotW}
                   y2={y}
-                  stroke="#0d9488"
+                  stroke="#1E40AF"
                   strokeOpacity={0.35}
                   strokeWidth={1}
                   strokeDasharray="6 4"
@@ -299,7 +299,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
                   x={padL + plotW - 4}
                   y={y - 3}
                   textAnchor="end"
-                  className="fill-teal-700 dark:fill-teal-400 text-[9px] font-mono opacity-80"
+                  className="fill-[#1E40AF] dark:fill-blue-400 text-[9px] font-mono opacity-85"
                 >
                   {zone.label}
                 </text>
@@ -314,7 +314,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
               y1={padT + (slabTrend.y1 / depthScaleMax) * plotH}
               x2={padL + (slabTrend.maxX / totalKm) * plotW}
               y2={padT + (slabTrend.y2 / depthScaleMax) * plotH}
-              stroke="#14b8a6"
+              stroke="#2563EB"
               strokeWidth={1.6}
               strokeDasharray="5 3"
               strokeOpacity={0.85}
@@ -328,13 +328,13 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
             height={plotH}
             fill="none"
             stroke="currentColor"
-            className="text-stone-400 dark:text-[#34403B]"
+            className="text-[#9CA3AF] dark:text-[#374151]"
           />
 
           <text
             x={padL}
             y={padT - 7}
-            className="fill-amber-600 dark:fill-amber-400 text-[11px] font-mono font-bold"
+            className="fill-[#B91C1C] dark:fill-red-400 text-[11px] font-mono font-bold"
           >
             A ({crossSection.lat1.toFixed(1)}°, {crossSection.lon1.toFixed(1)}°)
           </text>
@@ -342,7 +342,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
             x={padL + plotW}
             y={padT - 7}
             textAnchor="end"
-            className="fill-amber-600 dark:fill-amber-400 text-[11px] font-mono font-bold"
+            className="fill-[#B91C1C] dark:fill-red-400 text-[11px] font-mono font-bold"
           >
             A&apos; ({crossSection.lat2.toFixed(1)}°, {crossSection.lon2.toFixed(1)}°)
           </text>
@@ -352,7 +352,7 @@ export const CrossSectionPanel: React.FC<CrossSectionPanelProps> = ({
             y={padT + plotH / 2}
             textAnchor="middle"
             transform={`rotate(-90 14 ${padT + plotH / 2})`}
-            className="fill-stone-600 dark:fill-stone-400 text-[10px] font-mono"
+            className="fill-[#4B5563] dark:fill-[#8B949E] text-[10px] font-mono"
           >
             Kedalaman (km)
           </text>

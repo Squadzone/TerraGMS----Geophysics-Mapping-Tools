@@ -14,7 +14,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import appIconImg from './assets/images/terragmt_app_icon_1796131608349.jpg';
+import appIconImg from './assets/images/terragms_emblem.png';
 import { CrossSectionPanel } from './components/CrossSectionPanel';
 import { EarthquakeAlertPanel } from './components/EarthquakeAlertPanel';
 import { FieldSurveyPanel } from './components/FieldSurveyPanel';
@@ -104,7 +104,7 @@ export default function App() {
   const mapRef = useRef<MapViewportHandle | null>(null);
   const isOnline = useOnlineStatus();
 
-  const [isDarkTheme, setIsDarkTheme] = useState(true);
+  const [isDarkTheme, setIsDarkTheme] = useState(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [showParamDrawer, setShowParamDrawer] = useState(false);
   const [showMobilePresets, setShowMobilePresets] = useState(false);
@@ -141,7 +141,7 @@ export default function App() {
     minMag: 3.0,
     maxDepth: 650,
     eqScale: 1.0,
-    paperDark: true,
+    paperDark: false,
   });
 
   const [earthquakes, setEarthquakes] = useState<EarthquakeEvent[]>([]);
@@ -178,6 +178,7 @@ export default function App() {
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isFetchingBmkg, setIsFetchingBmkg] = useState(false);
+  const [hasUserFetchedBmkg, setHasUserFetchedBmkg] = useState(false);
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [bmkgStatus, setBmkgStatus] = useState<{
     type: 'idle' | 'ok' | 'error';
@@ -469,6 +470,7 @@ export default function App() {
   }, [config.presetId]);
 
   const handleFetchBmkg = (feedOverride?: BmkgFeedType) => {
+    setHasUserFetchedBmkg(true);
     setConfig((prev) => ({ ...prev, showSeismicity: true }));
     fetchBmkgForRegion(
       config.region,
@@ -505,6 +507,7 @@ export default function App() {
     });
 
     if (imported.length > 0) {
+      setHasUserFetchedBmkg(true);
       setEarthquakes((prev) => [...imported, ...prev]);
       setConfig((prev) => ({ ...prev, showSeismicity: true }));
     }
@@ -611,20 +614,29 @@ export default function App() {
   );
 
   return (
-    <div className="h-screen h-[100dvh] flex flex-col bg-[#F3F1EC] dark:bg-[#0D100F] text-stone-900 dark:text-stone-100 overflow-hidden">
+    <div className="h-screen h-[100dvh] flex flex-col bg-[#F5F6F3] dark:bg-[#141920] text-[#111827] dark:text-[#E6EDF3] overflow-hidden">
       <SplashScreen isLoading={isInitialLoading} />
-      {/* Top Navigation Bar — Observatory Basalt / Mineral Topo Paper (Android 10-16 Edge-to-Edge safe) */}
-      <header className="pt-safe shrink-0 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] z-30">
+      {/* Top Navigation Bar — Archival Cartographic Sheet / Technical Graphite */}
+      <header className="pt-safe shrink-0 border-b border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] z-30">
         <div className="min-h-12 lg:min-h-13 px-4 lg:px-6 flex items-center justify-between gap-4 lg:gap-6">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
           href="/"
-          className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-[#111827] dark:text-[#E6EDF3] whitespace-nowrap shrink-0"
         >
-          TerraGMS
-          <span className="hidden md:inline font-medium text-sm text-stone-500 dark:text-stone-400">
-            {' '}
-            — Geophysical Mapping Studio
+          <img
+            src={appIconImg}
+            alt="TerraGMS"
+            width={30}
+            height={30}
+            className="w-7 h-7 sm:w-8 sm:h-8 rounded border border-[#CBD2D9] dark:border-[#2B3544] object-cover shrink-0"
+          />
+          <span>
+            TerraGMS
+            <span className="hidden md:inline font-medium text-sm text-[#4B5563] dark:text-[#8B949E]">
+              {' '}
+              — Geophysical Mapping Studio
+            </span>
           </span>
         </a>
 
@@ -654,20 +666,14 @@ export default function App() {
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                   active
                     ? isAlertTab
-                      ? 'border-amber-600 text-stone-900 dark:text-stone-100'
-                      : 'border-teal-700 dark:border-teal-400 text-stone-900 dark:text-stone-100'
-                    : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                      ? 'border-[#B91C1C] dark:border-red-400 text-[#111827] dark:text-[#E6EDF3]'
+                      : 'border-[#1E40AF] dark:border-blue-400 text-[#111827] dark:text-[#E6EDF3]'
+                    : 'border-transparent text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
                 }`}
               >
                 <span>{item.label}</span>
-                {isAlertTab && alertConfig.enabled && (
-                  <span
-                    className="w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"
-                    title="Monitor aktif"
-                  />
-                )}
                 {isAlertTab && unreadAlertsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white font-mono text-[10px] leading-none">
+                  <span className="px-1.5 py-0.5 rounded bg-[#B91C1C] text-white font-mono text-[10px] leading-none">
                     {unreadAlertsCount}
                   </span>
                 )}
@@ -685,16 +691,16 @@ export default function App() {
             type="button"
             onClick={() => setShowAbout(true)}
             aria-label="Tentang aplikasi"
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] px-2.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400 transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 rounded border border-[#CBD2D9] dark:border-[#2B3544] px-2.5 py-2 text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
           >
-            <Info className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            <Info className="w-3.5 h-3.5 text-[#1E40AF] dark:text-blue-400" />
             <span className="hidden sm:inline">About</span>
           </button>
           <button
             type="button"
             onClick={handleExportPng}
             disabled={isExportingPng}
-            className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 hover:bg-teal-600 disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{isExportingPng ? 'Mengekspor…' : 'Ekspor PNG'}</span>
@@ -707,9 +713,9 @@ export default function App() {
       <div className="flex-1 flex min-h-0 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         {/* Desktop Left Parameter Column (Starts OFF until user toggles Parameter) */}
         {showParamDrawer && (
-          <aside className="hidden lg:flex lg:flex-col w-[350px] shrink-0 border-r border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] overflow-y-auto">
-            <div className="px-4 py-2.5 border-b border-[#D3CFC3] dark:border-[#27312D] flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
+          <aside className="hidden lg:flex lg:flex-col w-[350px] shrink-0 border-r border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] overflow-y-auto">
+            <div className="px-4 py-2.5 border-b border-[#CBD2D9] dark:border-[#2B3544] flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#4B5563] dark:text-[#8B949E]">
                 Kontrol Peta &amp; BMKG
               </span>
               <div className="flex items-center gap-1.5">
@@ -719,7 +725,7 @@ export default function App() {
                   onClick={handleExportSvg}
                   disabled={isExportingPng}
                   title="Ekspor SVG"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-xs font-medium text-stone-600 dark:text-stone-300 hover:border-teal-700 dark:hover:border-teal-400 disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#CBD2D9] dark:border-[#2B3544] text-xs font-medium text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400 disabled:opacity-50 whitespace-nowrap"
                 >
                   <FileDown className="w-3.5 h-3.5" />
                   <span>SVG</span>
@@ -728,7 +734,7 @@ export default function App() {
                   type="button"
                   onClick={toggleAppTheme}
                   aria-label="Ubah tema warna"
-                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300 hover:border-teal-700 dark:hover:border-teal-400"
+                  className="w-8 h-8 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E] hover:border-[#1E40AF] dark:hover:border-blue-400"
                 >
                   {isDarkTheme ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                 </button>
@@ -736,7 +742,7 @@ export default function App() {
                   type="button"
                   onClick={() => setShowParamDrawer(false)}
                   aria-label="Tutup menu parameter"
-                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+                  className="w-8 h-8 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -765,12 +771,12 @@ export default function App() {
         <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Mobile Quick Preset & Theme Ribbon (Starts OFF until user activates Preset) */}
           {activeTab === 'map' && showMobilePresets && (
-            <div className="lg:hidden flex items-center gap-1.5 px-3 py-2 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] overflow-x-auto shrink-0">
+            <div className="lg:hidden flex items-center gap-1.5 px-3 py-2 border-b border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] overflow-x-auto shrink-0">
               <button
                 type="button"
                 onClick={toggleAppTheme}
                 aria-label="Ubah tema"
-                className="w-9 h-9 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300 shrink-0"
+                className="w-9 h-9 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E] shrink-0"
               >
                 {isDarkTheme ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -781,10 +787,10 @@ export default function App() {
                     key={p.id}
                     type="button"
                     onClick={() => handleSelectPreset(p)}
-                    className={`px-3 py-1.5 min-h-[36px] rounded-md border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`px-3 py-1.5 min-h-[36px] rounded border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                       active
-                        ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                        ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                     }`}
                   >
                     {p.name}
@@ -810,11 +816,15 @@ export default function App() {
                   selectedEqId={selectedEq?.id || null}
                   selectedEq={selectedEq}
                   showIsoseismal={showIsoseismal}
+                  hasUserFetchedBmkg={hasUserFetchedBmkg}
                   selectedMecaId={selectedMeca?.id || null}
                   onRegionChange={handleRegionChange}
                   onResetRegion={handleResetRegion}
                   onUpdateConfig={updateConfig}
-                  onSelectEarthquake={(eq) => setSelectedEq(eq)}
+                  onSelectEarthquake={(eq) => {
+                    setSelectedEq(eq);
+                    if (eq) setShowMobilePresets(false);
+                  }}
                   onSelectMechanism={(m) => setSelectedMeca(m)}
                   onMapPickCoord={handleMapPickCoord}
                 />
@@ -824,10 +834,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowParamDrawer((v) => !v)}
-                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border text-xs font-semibold shadow-sm transition-colors ${
                       showParamDrawer
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400'
+                        ? 'border-[#1E40AF] bg-[#1E40AF] text-white'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400'
                     }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -842,10 +852,10 @@ export default function App() {
                         return next;
                       });
                     }}
-                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border text-xs font-semibold shadow-sm transition-colors ${
                       showBottomDock
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400'
+                        ? 'border-[#1E40AF] bg-[#1E40AF] text-white'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF] dark:hover:border-blue-400'
                     }`}
                   >
                     <Activity className="w-3.5 h-3.5" />
@@ -854,10 +864,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowMobilePresets((v) => !v)}
-                    className={`lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                    className={`lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md border text-xs font-semibold shadow-sm transition-colors ${
                       showMobilePresets
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200'
+                        ? 'border-[#1E40AF] bg-[#1E40AF] text-white'
+                        : 'border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3]'
                     }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -867,9 +877,9 @@ export default function App() {
 
                 {/* Event / Focal Mechanism Inspector Floating Card */}
                 {(selectedEq || selectedMeca) && (
-                  <div className="absolute top-15 left-3 z-[500] w-[290px] max-w-[calc(100%-24px)] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md p-3.5 text-xs shadow-lg">
+                  <div className="absolute top-15 left-3 z-[500] w-[290px] max-w-[calc(100%-24px)] rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-3.5 text-xs shadow-lg">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
+                      <div className="font-semibold text-[#111827] dark:text-[#E6EDF3] leading-snug">
                         {selectedMeca
                           ? `${selectedMeca.label} · Mw ${selectedMeca.mag.toFixed(1)}`
                           : `M ${selectedEq!.mag.toFixed(1)} · ${selectedEq!.place}`}
@@ -881,14 +891,14 @@ export default function App() {
                           setSelectedMeca(null);
                         }}
                         aria-label="Tutup inspektor"
-                        className="p-1 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+                        className="p-1 rounded text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
 
                     {selectedEq && (
-                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-300">
+                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                         <div>
                           {formatCoord(selectedEq.lat, 'lat')} · {formatCoord(selectedEq.lon, 'lon')}
                         </div>
@@ -905,28 +915,28 @@ export default function App() {
                               : `${kt.toFixed(1)} kt`;
                           })()}
                         </div>
-                        <div className="font-sans text-[11px] text-teal-700 dark:text-teal-400">
+                        <div className="font-sans text-[11px] text-[#1E40AF] dark:text-blue-400">
                           Sumber: {selectedEq.source}
                           {selectedEq.status ? ` · Status ${selectedEq.status}` : ''}
                           {selectedEq.fase ? ` · ${selectedEq.fase} fase` : ''}
                         </div>
                         {selectedEq.felt && (
-                          <div className="font-sans text-[11px] text-amber-600 dark:text-amber-400">
+                          <div className="font-sans text-[11px] text-[#B91C1C] dark:text-red-400">
                             Dirasakan: {selectedEq.felt}
                           </div>
                         )}
                         {selectedEq.potential && (
-                          <div className="font-sans text-[11px] text-stone-500 dark:text-stone-400">
+                          <div className="font-sans text-[11px] text-[#4B5563] dark:text-[#8B949E]">
                             {selectedEq.potential}
                           </div>
                         )}
                         <button
                           type="button"
                           onClick={() => setShowIsoseismal((v) => !v)}
-                          className={`mt-1.5 min-h-[34px] px-3 rounded-md border font-sans font-semibold text-xs transition-colors ${
+                          className={`mt-1.5 min-h-[34px] px-3 rounded border font-sans font-semibold text-xs transition-colors ${
                             showIsoseismal
-                              ? 'border-amber-600 bg-amber-600/15 text-amber-700 dark:text-amber-300'
-                              : 'border-teal-700/50 text-teal-700 dark:text-teal-400 hover:bg-teal-700/10'
+                              ? 'border-[#B91C1C] bg-[#B91C1C]/10 text-[#B91C1C] dark:text-red-400'
+                              : 'border-[#1E40AF]/50 text-[#1E40AF] dark:text-blue-400 hover:bg-[#1E40AF]/10'
                           }`}
                         >
                           {showIsoseismal ? 'Radius MMI Guncangan: ON' : 'Tampilkan Radius MMI'}
@@ -935,8 +945,8 @@ export default function App() {
                     )}
 
                     {selectedMeca && selectedMecaSol && (
-                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-300">
-                        <div className="font-sans font-medium text-teal-700 dark:text-teal-400">
+                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
+                        <div className="font-sans font-medium text-[#1E40AF] dark:text-blue-400">
                           {selectedMecaSol.regime}
                         </div>
                         <div>
@@ -954,7 +964,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActiveTab('meca')}
-                          className="mt-1.5 min-h-[36px] px-3 rounded-md border border-teal-700/50 text-teal-700 dark:text-teal-400 font-sans font-semibold text-xs hover:bg-teal-700/10 transition-colors"
+                          className="mt-1.5 min-h-[36px] px-3 rounded border border-[#1E40AF]/50 text-[#1E40AF] dark:text-blue-400 font-sans font-semibold text-xs hover:bg-[#1E40AF]/10 transition-colors"
                         >
                           Edit di Focal Lab
                         </button>
@@ -966,8 +976,8 @@ export default function App() {
 
               {/* Desktop Bottom Docked Tray: Cross-Section, Field Survey & BMKG Catalog (Starts OFF) */}
               {showBottomDock && (
-                <div className="hidden lg:flex lg:flex-col border-t border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] shrink-0">
-                  <div className="flex items-center justify-between px-4 py-1.5 border-b border-[#D3CFC3] dark:border-[#27312D]">
+                <div className="hidden lg:flex lg:flex-col border-t border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] shrink-0">
+                  <div className="flex items-center justify-between px-4 py-1.5 border-b border-[#CBD2D9] dark:border-[#2B3544]">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -976,8 +986,8 @@ export default function App() {
                         }
                         className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
                           desktopBottomTab === 'profile'
-                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
-                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                            ? 'bg-[#1E40AF]/10 text-[#1E40AF] dark:bg-blue-500/15 dark:text-blue-300'
+                            : 'text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
                         }`}
                       >
                         Penampang A–A&apos;
@@ -989,8 +999,8 @@ export default function App() {
                         }
                         className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
                           desktopBottomTab === 'survey'
-                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
-                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                            ? 'bg-[#1E40AF]/10 text-[#1E40AF] dark:bg-blue-500/15 dark:text-blue-300'
+                            : 'text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
                         }`}
                       >
                         Survei &amp; Analisis ({waypoints.length})
@@ -1002,8 +1012,8 @@ export default function App() {
                         }
                         className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
                           desktopBottomTab === 'catalog'
-                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
-                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                            ? 'bg-[#1E40AF]/10 text-[#1E40AF] dark:bg-blue-500/15 dark:text-blue-300'
+                            : 'text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
                         }`}
                       >
                         Katalog BMKG ({visibleEarthquakes.length})
@@ -1015,7 +1025,7 @@ export default function App() {
                         setDesktopBottomTab('none');
                         setShowBottomDock(false);
                       }}
-                      className="text-xs text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+                      className="text-xs text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
                     >
                       Tutup
                     </button>
@@ -1077,7 +1087,7 @@ export default function App() {
                   {desktopBottomTab === 'catalog' && (
                     <div className="max-h-[240px] overflow-y-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="sticky top-0 bg-[#F3F1EC] dark:bg-[#0D100F] text-stone-500 dark:text-stone-400 border-b border-[#D3CFC3] dark:border-[#27312D]">
+                        <thead className="sticky top-0 bg-[#ECEDE8] dark:bg-[#10151B] text-[#4B5563] dark:text-[#8B949E] border-b border-[#CBD2D9] dark:border-[#2B3544]">
                           <tr>
                             <th className="py-2 px-4 font-medium">Mag</th>
                             <th className="py-2 px-3 font-medium">Kedalaman</th>
@@ -1086,26 +1096,26 @@ export default function App() {
                             <th className="py-2 px-4 font-medium">Waktu (UTC)</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-stone-200/70 dark:divide-stone-800/70">
+                        <tbody className="divide-y divide-[#CBD2D9]/60 dark:divide-[#2B3544]/60">
                           {visibleEarthquakes.slice(0, 120).map((eq) => (
                             <tr
                               key={eq.id}
                               onClick={() => setSelectedEq(eq)}
-                              className={`cursor-pointer hover:bg-stone-200/40 dark:hover:bg-stone-800/40 ${
-                                selectedEq?.id === eq.id ? 'bg-teal-700/10' : ''
+                              className={`cursor-pointer hover:bg-[#ECEDE8]/70 dark:hover:bg-[#10151B]/70 ${
+                                selectedEq?.id === eq.id ? 'bg-[#1E40AF]/10 dark:bg-blue-500/15' : ''
                               }`}
                             >
-                              <td className="py-2 px-4 font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
+                              <td className="py-2 px-4 font-mono tabular-nums font-semibold text-[#B91C1C] dark:text-red-400">
                                 {eq.mag.toFixed(1)}
                               </td>
                               <td className="py-2 px-3 font-mono tabular-nums">
                                 {eq.depth.toFixed(1)} km
                               </td>
-                              <td className="py-2 px-3 font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                              <td className="py-2 px-3 font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
                                 {eq.lat.toFixed(2)}°, {eq.lon.toFixed(2)}°
                               </td>
                               <td className="py-2 px-3 truncate max-w-[280px]">{eq.place}</td>
-                              <td className="py-2 px-4 font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                              <td className="py-2 px-4 font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
                                 {eq.time.slice(0, 16).replace('T', ' ')}
                               </td>
                             </tr>
@@ -1120,7 +1130,7 @@ export default function App() {
           )}
 
           {activeTab === 'params' && (
-            <div className="flex-1 overflow-y-auto bg-[#FAF9F5] dark:bg-[#151A18]">
+            <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1B222C]">
               <ParameterPanel
                 config={config}
                 bmkgFeed={bmkgFeed}
@@ -1195,14 +1205,14 @@ export default function App() {
           {activeTab === 'survey' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
               {/* Mobile sub-switcher between Survei Lapangan and Penampang A–A' */}
-              <div className="lg:hidden flex items-center gap-2 px-4 py-2 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] shrink-0">
+              <div className="lg:hidden flex items-center gap-2 px-4 py-2 border-b border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] shrink-0">
                 <button
                   type="button"
                   onClick={() => setMobileSurveySubTab('field')}
-                  className={`flex-1 min-h-[38px] rounded-md text-xs font-semibold border transition-colors ${
+                  className={`flex-1 min-h-[38px] rounded text-xs font-semibold border transition-colors ${
                     mobileSurveySubTab === 'field'
-                      ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
-                      : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                      ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300'
+                      : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                   }`}
                 >
                   Survei GPS &amp; Analisis
@@ -1210,10 +1220,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMobileSurveySubTab('profile')}
-                  className={`flex-1 min-h-[38px] rounded-md text-xs font-semibold border transition-colors ${
+                  className={`flex-1 min-h-[38px] rounded text-xs font-semibold border transition-colors ${
                     mobileSurveySubTab === 'profile'
-                      ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
-                      : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                      ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300'
+                      : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                   }`}
                 >
                   Penampang A–A&apos;
@@ -1321,14 +1331,14 @@ export default function App() {
       {liveBannerAlert && (
         <div
           role="alert"
-          className="fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] right-3 left-3 sm:left-auto sm:w-[360px] z-[700] rounded-lg border border-amber-600/60 bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md p-3 shadow-xl flex items-start gap-2.5"
+          className="fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] right-3 left-3 sm:left-auto sm:w-[360px] z-[700] rounded-md border border-[#B91C1C]/60 bg-white dark:bg-[#1B222C] p-3 shadow-xl flex items-start gap-2.5"
         >
-          <BellRing className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <BellRing className="w-5 h-5 text-[#B91C1C] dark:text-red-400 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+            <div className="text-xs font-bold text-[#111827] dark:text-[#E6EDF3] truncate">
               Gempa M {liveBannerAlert.event.mag.toFixed(1)} · {liveBannerAlert.event.place}
             </div>
-            <div className="text-[11px] font-mono tabular-nums text-stone-600 dark:text-stone-300 mt-0.5">
+            <div className="text-[11px] font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E] mt-0.5">
               Depth {liveBannerAlert.event.depth.toFixed(0)} km ·{' '}
               {(liveBannerAlert.distanceKm ?? 0).toFixed(0)} km (
               {liveBannerAlert.backAzimuthDeg ?? 0}°) · MMI ~
@@ -1350,7 +1360,7 @@ export default function App() {
                   }, 70);
                   setLiveBannerAlert(null);
                 }}
-                className="px-2.5 py-1 rounded bg-amber-600 text-[11px] font-semibold text-white"
+                className="px-2.5 py-1 rounded bg-[#B91C1C] hover:bg-red-800 text-[11px] font-semibold text-white"
               >
                 Lihat di Peta
               </button>
@@ -1361,7 +1371,7 @@ export default function App() {
                   setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
                   setLiveBannerAlert(null);
                 }}
-                className="px-2.5 py-1 rounded border border-[#D3CFC3] dark:border-[#27312D] text-[11px] font-medium text-stone-700 dark:text-stone-300"
+                className="px-2.5 py-1 rounded border border-[#CBD2D9] dark:border-[#2B3544] text-[11px] font-medium text-[#111827] dark:text-[#E6EDF3]"
               >
                 Detail Peringatan
               </button>
@@ -1371,7 +1381,7 @@ export default function App() {
             type="button"
             onClick={() => setLiveBannerAlert(null)}
             aria-label="Tutup banner gempa"
-            className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+            className="p-1 text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1381,7 +1391,7 @@ export default function App() {
       {/* Mobile Thumb-Zone Bottom Tab Bar (Safe-area aware for Android 10–16) */}
       <nav
         aria-label="Navigasi ruang kerja mobile"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md border-t border-[#D3CFC3] dark:border-[#27312D]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white dark:bg-[#1B222C] border-t border-[#CBD2D9] dark:border-[#2B3544]"
       >
         <div className="min-h-14 grid grid-cols-5 items-center">
         {(
@@ -1410,20 +1420,17 @@ export default function App() {
               className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 active
                   ? isAlert
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-teal-700 dark:text-teal-400'
-                  : 'text-stone-500 dark:text-stone-400'
+                    ? 'text-[#B91C1C] dark:text-red-400'
+                    : 'text-[#1E40AF] dark:text-blue-400'
+                  : 'text-[#4B5563] dark:text-[#8B949E]'
               }`}
             >
               <Icon className="w-5 h-5" />
               <span className="text-[10px] font-medium tracking-tight">{tab.label}</span>
               {isAlert && unreadAlertsCount > 0 && (
-                <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 text-[9px] font-mono font-bold text-white flex items-center justify-center">
+                <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded bg-[#B91C1C] text-[9px] font-mono font-bold text-white flex items-center justify-center">
                   {unreadAlertsCount > 9 ? '9+' : unreadAlertsCount}
                 </span>
-              )}
-              {isAlert && unreadAlertsCount === 0 && alertConfig.enabled && (
-                <span className="absolute top-2 right-3.5 w-2 h-2 rounded-full bg-teal-600 dark:bg-teal-400" />
               )}
             </button>
           );
@@ -1438,24 +1445,24 @@ export default function App() {
           aria-modal="true"
           aria-label="Tentang TerraGMS"
           onClick={() => setShowAbout(false)}
-          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] p-5 shadow-2xl text-stone-900 dark:text-stone-100"
+            className="w-full max-w-md rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-5 shadow-2xl text-[#111827] dark:text-[#E6EDF3]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
                   src={appIconImg}
                   alt="Icon TerraGMS"
-                  className="w-12 h-12 rounded-lg object-cover border border-[#D3CFC3] dark:border-[#27312D] shrink-0"
+                  className="w-12 h-12 rounded object-cover border border-[#CBD2D9] dark:border-[#2B3544] shrink-0"
                 />
                 <div>
-                  <h2 className="font-display text-base font-bold text-stone-900 dark:text-stone-100">
+                  <h2 className="font-display text-base font-bold text-[#111827] dark:text-[#E6EDF3]">
                     TerraGMS
                   </h2>
-                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                  <p className="text-xs text-[#4B5563] dark:text-[#8B949E]">
                     Aplikasi Pemetaan Geofisika &amp; Seismotektonik
                   </p>
                 </div>
@@ -1464,41 +1471,41 @@ export default function App() {
                 type="button"
                 onClick={() => setShowAbout(false)}
                 aria-label="Tutup menu About"
-                className="p-1.5 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+                className="p-1.5 rounded text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-lg border border-teal-700/30 bg-teal-700/10 p-3.5 text-center">
-              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
+            <div className="mt-4 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#ECEDE8] dark:bg-[#10151B] p-3.5 text-center">
+              <div className="text-xs font-bold text-[#111827] dark:text-[#E6EDF3]">
                 Create by Yanuar Harry
               </div>
-              <div className="text-xs font-semibold text-teal-700 dark:text-teal-400 mt-0.5">
+              <div className="text-xs font-semibold text-[#1E40AF] dark:text-blue-400 mt-0.5">
                 Stasiun Geofisika Kelas I Deli Serdang
               </div>
-              <div className="text-[11px] font-mono text-stone-600 dark:text-stone-300 mt-0.5">
+              <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#8B949E] mt-0.5">
                 Tahun 2026
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col gap-2 text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+            <div className="mt-4 flex flex-col gap-2 text-xs text-[#4B5563] dark:text-[#8B949E] leading-relaxed">
               <p>
                 Aplikasi pemetaan geofisika untuk analisis seismisitas BMKG, pemantauan
                 notifikasi gempabumi berbasis wilayah dan koordinat GPS, focal mechanism,
                 topografi DEM hillshade, penampang hiposenter, serta survei lapangan.
               </p>
-              <div className="pt-2 border-t border-[#D3CFC3] dark:border-[#27312D] text-[11px] text-stone-500 dark:text-stone-400 flex flex-col gap-1">
+              <div className="pt-2 border-t border-[#CBD2D9] dark:border-[#2B3544] text-[11px] text-[#4B5563] dark:text-[#8B949E] flex flex-col gap-1">
                 <div>
-                  <strong className="text-stone-700 dark:text-stone-200">Katalog Gempa:</strong>{' '}
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Katalog Gempa:</strong>{' '}
                   BMKG Indonesia (InaTEWS QL, M ≥ 5.0, Dirasakan)
                 </div>
                 <div>
-                  <strong className="text-stone-700 dark:text-stone-200">Sesar &amp; Subduksi:</strong>{' '}
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Sesar &amp; Subduksi:</strong>{' '}
                   PuSGeN (Irsyam et al., 2020), Supartoyo (2017), PHIVOLCS (2020) — 264 segmen
                 </div>
                 <div>
-                  <strong className="text-stone-700 dark:text-stone-200">Peta Dasar &amp; DEM:</strong>{' '}
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Peta Dasar &amp; DEM:</strong>{' '}
                   Esri World Imagery, Esri Topo/Ocean, OSM, OpenTopoMap, AWS Terrarium DEM
                 </div>
               </div>
@@ -1508,7 +1515,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowAbout(false)}
-                className="min-h-[38px] px-4 rounded-md bg-teal-700 hover:bg-teal-600 text-xs font-semibold text-white transition-colors"
+                className="min-h-[38px] px-4 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] text-xs font-semibold text-white transition-colors"
               >
                 Tutup
               </button>
@@ -1519,7 +1526,7 @@ export default function App() {
 
       {/* Honest Offline Mode Banner */}
       {!isOnline && (
-        <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-4 z-50 flex items-center gap-2 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+        <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-4 z-50 flex items-center gap-2 rounded bg-[#B45309] dark:bg-amber-700 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
           <WifiOff className="w-3.5 h-3.5" />
           <span>Mode Offline · Menggunakan cache topografi &amp; preset</span>
         </div>

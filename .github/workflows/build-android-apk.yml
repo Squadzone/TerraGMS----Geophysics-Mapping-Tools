@@ -48,7 +48,7 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          npx @capacitor/assets generate --android --iconBackgroundColor '#0D100F' --splashBackgroundColor '#0D100F'
+          npx @capacitor/assets generate --android --iconBackgroundColor '#16324F' --splashBackgroundColor '#F4F5F2'
           npx cap sync android
 
       - name: Inject native Android Earthquake Foreground Service, BootReceiver & Plugin
@@ -109,25 +109,26 @@ jobs:
           if perm_block:
               xml = xml.replace("<application", perm_block + "    <application", 1)
 
-          service_xml = '''
-        <service
-            android:name=".EarthquakeMonitorService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <receiver
-            android:name=".BootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-    </application>'''
+          service_xml = "\n".join([
+              '        <service',
+              '            android:name=".EarthquakeMonitorService"',
+              '            android:enabled="true"',
+              '            android:exported="false"',
+              '            android:foregroundServiceType="dataSync" />',
+              '        <receiver',
+              '            android:name=".BootReceiver"',
+              '            android:enabled="true"',
+              '            android:exported="true">',
+              '            <intent-filter>',
+              '                <action android:name="android.intent.action.BOOT_COMPLETED" />',
+              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />',
+              '            </intent-filter>',
+              '        </receiver>',
+              '    </application>',
+          ])
 
           if "EarthquakeMonitorService" not in xml:
-              xml = xml.replace("</application>", service_xml, 1)
+              xml = xml.replace("</application>", "\n" + service_xml, 1)
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)

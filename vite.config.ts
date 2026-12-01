@@ -27,8 +27,8 @@ export default defineConfig(() => {
           short_name: 'TerraGMS',
           description:
             'Aplikasi pemetaan geofisika Indonesia untuk seismisitas live BMKG, focal mechanism, topografi hillshade, penampang hiposenter, survei GPS, dan peringatan gempa real-time.',
-          theme_color: '#0D100F',
-          background_color: '#0D100F',
+          theme_color: '#16324F',
+          background_color: '#F4F5F2',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',
@@ -56,6 +56,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
+          globIgnores: ['**/assets/aistudio/indonesia_archipelago*', '**/assets/aistudio/Screenshot_*'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

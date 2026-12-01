@@ -34,8 +34,8 @@ input[type="range"] {
 
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
-  border-radius: 4px;
-  background: rgba(120, 113, 108, 0.35);
+  border-radius: 2px;
+  background: rgba(100, 116, 139, 0.35);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -43,11 +43,16 @@ input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
-  background: #0d9488;
-  border: 2px solid #f5f5f4;
+  border-radius: 3px;
+  background: #1E40AF;
+  border: 2px solid #FFFFFF;
   margin-top: -6px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.35);
+}
+
+.dark input[type="range"]::-webkit-slider-thumb {
+  background: #3B82F6;
+  border-color: #141920;
 }
 
 .pt-safe {
@@ -62,31 +67,98 @@ button, a, select, input {
   touch-action: manipulation;
 }
 
-/* Geophysical Observatory & Topo Paper Leaflet container blending */
+/* Archival Cartographic Paper & Technical Graphite Leaflet container blending */
 .leaflet-container {
-  background: #0D100F;
+  background: #EBF1F6;
   font-family: var(--font-sans);
 }
 
-html:not(.dark) .leaflet-container {
-  background: #E8E5DC;
+html.dark .leaflet-container {
+  background: #141920;
 }
 
 .leaflet-control-attribution {
-  background: rgba(13, 16, 15, 0.78) !important;
-  color: rgba(214, 211, 209, 0.8) !important;
+  background: #FFFFFF !important;
+  color: #4B5563 !important;
+  border-top: 1px solid #CBD2D9;
+  border-left: 1px solid #CBD2D9;
   font-size: 9px !important;
   padding: 1px 6px !important;
-  border-top-left-radius: 4px;
+}
+
+html.dark .leaflet-control-attribution {
+  background: #141920 !important;
+  color: #94A3B8 !important;
+  border-top: 1px solid #2B3544;
+  border-left: 1px solid #2B3544;
 }
 
 .leaflet-control-attribution a {
-  color: rgba(94, 234, 212, 0.9) !important;
+  color: #1E40AF !important;
+}
+
+html.dark .leaflet-control-attribution a {
+  color: #60A5FA !important;
 }
 
 .terragmt-div-icon {
   background: transparent !important;
   border: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #cbd2d9 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18) !important;
+}
+
+.leaflet-popup-tip {
+  background: #ffffff !important;
+  border-right: 1px solid #cbd2d9;
+  border-bottom: 1px solid #cbd2d9;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px !important;
+}
+
+.leaflet-popup-close-button {
+  color: #4b5563 !important;
+  padding: 4px 6px 0 0 !important;
+}
+
+html.dark .leaflet-popup-content-wrapper {
+  background: #1b222c !important;
+  color: #e6edf3 !important;
+  border-color: #2b3544 !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark .leaflet-popup-tip {
+  background: #1b222c !important;
+  border-color: #2b3544;
+}
+
+html.dark .leaflet-popup-close-button {
+  color: #9ca3af !important;
+}
+
+.leaflet-tooltip {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #cbd2d9 !important;
+  border-radius: 4px !important;
+  font-family: var(--font-mono);
+  font-size: 10.5px !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.dark .leaflet-tooltip {
+  background: #1b222c !important;
+  color: #e6edf3 !important;
+  border-color: #2b3544 !important;
 }
 
 @keyframes splash-load {

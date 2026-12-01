@@ -18,7 +18,17 @@ import {
   type GeoPermissibleObjects,
   type GeoProjection,
 } from 'd3-geo';
-import { Crosshair, Layers, LocateFixed, Minus, Plus, RotateCcw } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Crosshair,
+  Layers,
+  LocateFixed,
+  Minus,
+  Plus,
+  RotateCcw,
+} from 'lucide-react';
+import appIconImg from '../assets/images/terragms_emblem.png';
 import indonesiaGeo from '../data/indonesia-10m.json';
 import { PLATE_BOUNDARIES } from '../data/presets';
 import type {
@@ -63,6 +73,7 @@ interface MapViewportProps {
   selectedEqId: string | null;
   selectedEq?: EarthquakeEvent | null;
   showIsoseismal?: boolean;
+  hasUserFetchedBmkg?: boolean;
   selectedMecaId: string | null;
   onRegionChange: (west: number, east: number, south: number, north: number) => void;
   onResetRegion: () => void;
@@ -463,7 +474,7 @@ function drawRoundedBadge(
   ctx.quadraticCurveTo(x, y, x + r, y);
   ctx.closePath();
 
-  ctx.fillStyle = opts.bg || 'rgba(13,16,15,0.86)';
+  ctx.fillStyle = opts.bg || 'rgba(27,34,44,0.92)';
   ctx.fill();
   if (opts.border) {
     ctx.strokeStyle = opts.border;
@@ -475,6 +486,44 @@ function drawRoundedBadge(
   ctx.textBaseline = 'middle';
   ctx.fillText(text, cx, cy + 0.5);
   ctx.restore();
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildEarthquakePopupHtml(eq: EarthquakeEvent): string {
+  const depthCol = getDepthColor(eq.depth);
+  const timeUtc = eq.time ? eq.time.slice(0, 16).replace('T', ' ') : '-';
+  const momentNm = Math.pow(10, 1.5 * eq.mag + 9.1).toExponential(1);
+  const statusTag = eq.status ? ` · ${escapeHtml(eq.status)}` : '';
+  const feltHtml = eq.felt
+    ? `<div style="margin-top:4px;font-size:10.5px;color:#DC2626;font-weight:600;">Dirasakan: ${escapeHtml(eq.felt)}</div>`
+    : '';
+  const potHtml = eq.potential
+    ? `<div style="margin-top:2px;font-size:10px;opacity:0.85;">${escapeHtml(eq.potential)}</div>`
+    : '';
+
+  return `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:195px;max-width:255px;line-height:1.38;">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+      <span style="display:inline-block;padding:1px 6px;border-radius:3px;background:${depthCol};color:#fff;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:11px;">M ${eq.mag.toFixed(1)}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;opacity:0.85;">Depth ${eq.depth.toFixed(1)} km</span>
+    </div>
+    <div style="font-weight:700;font-size:12px;margin-bottom:4px;">${escapeHtml(eq.place)}</div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;opacity:0.9;">
+      ${formatCoord(eq.lat, 'lat')} · ${formatCoord(eq.lon, 'lon')}<br/>
+      ${escapeHtml(timeUtc)} UTC · M₀ ${momentNm} N·m
+    </div>
+    <div style="margin-top:4px;font-size:10px;color:#2563EB;font-weight:600;">
+      Sumber: ${escapeHtml(eq.source)}${statusTag}
+    </div>
+    ${feltHtml}${potHtml}
+  </div>`;
 }
 
 // Standalone high-res GMT publication figure renderer (used for PNG/SVG export)
@@ -489,11 +538,14 @@ async function renderGmtPublicationCanvas(
   ruler: RulerMeasure,
   selectedEq: EarthquakeEvent | null,
   selectedMecaId: string | null,
-  showIsoseismal: boolean
+  showIsoseismal: boolean,
+  hasUserFetchedBmkg = false
 ): Promise<{ w: number; h: number }> {
   const { west, east, south, north } = config.region;
   const cLon = (west + east) / 2;
   const cLat = (south + north) / 2;
+
+  const logoImgPromise = loadImageCorsSafe(appIconImg, 3000);
 
   let unitProj: GeoProjection;
   if (config.projection === 'Q') unitProj = geoEquirectangular().scale(1).translate([0, 0]);
@@ -531,9 +583,9 @@ async function renderGmtPublicationCanvas(
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  const paperBg = config.paperDark ? '#0D100F' : '#F3F1EC';
-  const paperInk = config.paperDark ? '#E2E8F0' : '#0F172A';
-  const paperMuted = config.paperDark ? '#94A3B8' : '#475569';
+  const paperBg = config.paperDark ? '#141920' : '#F5F6F3';
+  const paperInk = config.paperDark ? '#E6EDF3' : '#111827';
+  const paperMuted = config.paperDark ? '#8B949E' : '#4B5563';
 
   ctx.fillStyle = paperBg;
   ctx.fillRect(0, 0, w, h);
@@ -541,8 +593,8 @@ async function renderGmtPublicationCanvas(
   const showDem = config.showTopography || config.basemap === 'gmt-terrain';
   const marginLeft = 72;
   const marginRight = 40;
-  const marginTop = config.title.trim() ? 60 : 30;
-  const marginBottom = config.showColorbar && showDem ? 94 : 58;
+  const marginTop = 68;
+  const marginBottom = config.showColorbar && showDem ? 98 : 66;
   const availW = Math.max(120, w - marginLeft - marginRight);
   const availH = Math.max(120, h - marginTop - marginBottom);
 
@@ -556,12 +608,62 @@ async function renderGmtPublicationCanvas(
   const proj = unitProj.scale(k).translate([frame.x - minX * k, frame.y - minY * k]);
   const pathGen = geoPath(proj, ctx);
 
+  // Header strip: TerraGMS logo (left), Title (center), Projection tag (right)
+  const logoImg = await logoImgPromise;
+  const headerMidY = Math.max(25, frame.y - 34);
+  const logoSize = 28;
+  const logoX = frame.x;
+  const logoY = headerMidY - logoSize / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(logoX, logoY, logoSize, logoSize);
+  ctx.clip();
+  if (logoImg) {
+    ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
+  } else {
+    ctx.fillStyle = '#1E40AF';
+    ctx.fillRect(logoX, logoY, logoSize, logoSize);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 11px "Outfit", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TG', logoX + logoSize / 2, logoY + logoSize / 2);
+  }
+  ctx.restore();
+  ctx.strokeStyle = config.paperDark ? '#2B3544' : '#CBD2D9';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(logoX, logoY, logoSize, logoSize);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 13.5px "Outfit", system-ui, sans-serif';
+  ctx.fillStyle = paperInk;
+  ctx.fillText('TerraGMS', logoX + logoSize + 8, headerMidY - 5.5);
+  ctx.font = '500 9px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = paperMuted;
+  ctx.fillText('Geophysical Mapping Studio', logoX + logoSize + 8, headerMidY + 7);
+
+  const projLabelMap: Record<MapConfig['projection'], string> = {
+    M: 'Mercator',
+    Q: 'Equirectangular',
+    N: 'Natural Earth',
+    G: 'Orthographic',
+  };
+  ctx.font = '500 9.5px "JetBrains Mono", monospace';
+  ctx.fillStyle = paperMuted;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`Proyeksi ${projLabelMap[config.projection]}`, frame.x + frame.w, headerMidY);
+
   if (config.title.trim()) {
-    ctx.font = '600 21px "Outfit", system-ui, sans-serif';
+    const titleFont = frame.w < 740 ? '600 17px "Outfit", system-ui, sans-serif' : '600 20px "Outfit", system-ui, sans-serif';
+    ctx.font = titleFont;
     ctx.fillStyle = paperInk;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(config.title, frame.x + frame.w / 2, Math.max(24, frame.y - 30));
+    const maxTitleW = Math.max(180, frame.w - 340);
+    ctx.fillText(config.title, frame.x + frame.w / 2, headerMidY, maxTitleW);
   }
 
   ctx.save();
@@ -793,12 +895,12 @@ async function renderGmtPublicationCanvas(
       pathGen({ type: 'LineString', coordinates: seg.coords } as unknown as GeoPermissibleObjects);
       ctx.strokeStyle =
         seg.type === 'subduction'
-          ? '#ef4444'
+          ? '#DC2626'
           : seg.type === 'thrust'
-            ? '#f97316'
+            ? '#EA580C'
             : seg.type === 'ridge'
-              ? '#eab308'
-              : '#06b6d4';
+              ? '#CA8A04'
+              : '#2563EB';
       ctx.lineWidth = seg.type === 'subduction' ? 2.4 : seg.type === 'thrust' ? 1.8 : 1.6;
       if (seg.type === 'thrust') ctx.setLineDash([6, 3]);
       else if (seg.type === 'ridge') ctx.setLineDash([5, 4]);
@@ -825,7 +927,7 @@ async function renderGmtPublicationCanvas(
           ctx.lineTo(4, 0);
           ctx.lineTo(0, -7);
           ctx.closePath();
-          ctx.fillStyle = '#ef4444';
+          ctx.fillStyle = '#DC2626';
           ctx.fill();
           ctx.restore();
         }
@@ -858,9 +960,9 @@ async function renderGmtPublicationCanvas(
       ctx.moveTo(polyPts[0][0], polyPts[0][1]);
       for (let i = 1; i < polyPts.length; i++) ctx.lineTo(polyPts[i][0], polyPts[i][1]);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(6,182,212,0.14)';
+      ctx.fillStyle = 'rgba(37,99,235,0.14)';
       ctx.fill();
-      ctx.strokeStyle = '#06b6d4';
+      ctx.strokeStyle = '#2563EB';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       ctx.stroke();
@@ -873,11 +975,11 @@ async function renderGmtPublicationCanvas(
       ctx.beginPath();
       ctx.moveTo(pA[0], pA[1]);
       ctx.lineTo(pB[0], pB[1]);
-      ctx.strokeStyle = '#06b6d4';
+      ctx.strokeStyle = '#2563EB';
       ctx.lineWidth = 2.6;
       ctx.stroke();
-      drawRoundedBadge(ctx, 'A', pA[0], pA[1], { bg: '#0891b2', border: '#ffffff' });
-      drawRoundedBadge(ctx, "A'", pB[0], pB[1], { bg: '#0891b2', border: '#ffffff' });
+      drawRoundedBadge(ctx, 'A', pA[0], pA[1], { bg: '#1E40AF', border: '#ffffff' });
+      drawRoundedBadge(ctx, "A'", pB[0], pB[1], { bg: '#1E40AF', border: '#ffffff' });
     }
   }
 
@@ -889,7 +991,7 @@ async function renderGmtPublicationCanvas(
       ctx.beginPath();
       ctx.moveTo(r1[0], r1[1]);
       ctx.lineTo(r2[0], r2[1]);
-      ctx.strokeStyle = '#f59e0b';
+      ctx.strokeStyle = '#D97706';
       ctx.lineWidth = 2.4;
       ctx.setLineDash([6, 4]);
       ctx.stroke();
@@ -898,11 +1000,12 @@ async function renderGmtPublicationCanvas(
       const distKm = haversineKm(ruler.lon1, ruler.lat1, ruler.lon2, ruler.lat2);
       const az = Math.round(bearingDeg(ruler.lon1, ruler.lat1, ruler.lon2, ruler.lat2));
       drawRoundedBadge(ctx, `${distKm.toFixed(1)} km · ${az}°`, (r1[0] + r2[0]) / 2, (r1[1] + r2[1]) / 2 - 12, {
-        fg: '#fcd34d',
-        border: 'rgba(245,158,11,0.65)',
+        bg: '#1B222C',
+        fg: '#FDE68A',
+        border: '#D97706',
       });
-      drawRoundedBadge(ctx, 'R1', r1[0], r1[1], { bg: '#f59e0b', fg: '#0f172a', border: '#ffffff' });
-      drawRoundedBadge(ctx, 'R2', r2[0], r2[1], { bg: '#f59e0b', fg: '#0f172a', border: '#ffffff' });
+      drawRoundedBadge(ctx, 'R1', r1[0], r1[1], { bg: '#D97706', fg: '#111827', border: '#ffffff' });
+      drawRoundedBadge(ctx, 'R2', r2[0], r2[1], { bg: '#D97706', fg: '#111827', border: '#ffffff' });
     }
   }
 
@@ -1024,97 +1127,296 @@ async function renderGmtPublicationCanvas(
         meca.rake,
         meca.color,
         '#f8fafc',
-        isSel ? '#06b6d4' : '#0f172a',
+        isSel ? '#2563EB' : '#0f172a',
         false
       );
       if (meca.label) {
         drawRoundedBadge(ctx, `${meca.label} (Mw ${meca.mag.toFixed(1)})`, pt[0], pt[1] + radius + 11, {
           font: '600 10px "JetBrains Mono", monospace',
           height: 16,
-          border: isSel ? '#06b6d4' : undefined,
+          border: isSel ? '#2563EB' : undefined,
         });
       }
     }
   }
 
-  // 12. In-Frame Scale Bar (bottom-right)
-  if (config.showScaleBar) {
-    const pMid = proj([cLon, cLat]);
-    const kmPerDegLon = 111.32 * Math.cos(cLat * DEG2RAD);
-    const pPlus = proj([cLon + 1, cLat]);
-    if (pMid && pPlus && kmPerDegLon > 10) {
-      const pxPerKm = Math.abs(pPlus[0] - pMid[0]) / kmPerDegLon;
-      const targetKm = [500, 250, 200, 100, 50, 25, 10].find((d) => d * pxPerKm <= frame.w * 0.25) || 50;
-      const barW = Math.max(40, targetKm * pxPerKm);
-      const bx = frame.x + frame.w - barW - 18;
-      const by = frame.y + frame.h - 24;
+  // 12. In-Frame Compass Rose / Arah Mata Angin (top-right, always drawn)
+  {
+    const boxSize = 66;
+    const cBoxX = frame.x + frame.w - boxSize - 12;
+    const cBoxY = frame.y + 12;
+    const cx = cBoxX + boxSize / 2;
+    const cy = cBoxY + boxSize / 2 + 1;
 
-      ctx.fillStyle = 'rgba(13,16,15,0.82)';
-      ctx.fillRect(bx - 8, by - 16, barW + 16, 26);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(bx, by, barW / 2, 4);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(bx + barW / 2, by, barW / 2, 4);
-      ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = 'rgba(20,25,32,0.92)';
+    ctx.fillRect(cBoxX, cBoxY, boxSize, boxSize);
+    ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cBoxX, cBoxY, boxSize, boxSize);
+
+    // Subtle compass ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    // West–East crossbar
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, cy);
+    ctx.lineTo(cx + 12, cy);
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // Split North Arrow (Utara)
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 16);
+    ctx.lineTo(cx - 5, cy);
+    ctx.lineTo(cx, cy - 2);
+    ctx.closePath();
+    ctx.fillStyle = '#EF4444';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 16);
+    ctx.lineTo(cx + 5, cy);
+    ctx.lineTo(cx, cy - 2);
+    ctx.closePath();
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fill();
+
+    // South Needle (Selatan)
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 14);
+    ctx.lineTo(cx - 4, cy);
+    ctx.lineTo(cx + 4, cy);
+    ctx.closePath();
+    ctx.fillStyle = '#64748B';
+    ctx.fill();
+
+    // Cardinal labels (U, S, B, T)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 9.5px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#FCA5A5';
+    ctx.fillText('U', cx, cBoxY + 9);
+    ctx.font = '600 8px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('S', cx, cBoxY + boxSize - 8);
+    ctx.fillText('B', cBoxX + 9, cy);
+    ctx.fillText('T', cBoxX + boxSize - 9, cy);
+  }
+
+  // 13. In-Frame Graphic Scale Bar (bottom-right, always drawn)
+  {
+    const sampleDeg = Math.min(1, Math.max(0.02, lonSpan * 0.16));
+    const pMid = proj([cLon - sampleDeg / 2, cLat]);
+    const pPlus = proj([cLon + sampleDeg / 2, cLat]);
+    const kmPerDegLon = 111.32 * Math.cos(cLat * DEG2RAD);
+    if (pMid && pPlus && kmPerDegLon > 10) {
+      const pxPerKm = Math.abs(pPlus[0] - pMid[0]) / (sampleDeg * kmPerDegLon);
+      const targetKm =
+        [1000, 500, 250, 200, 100, 50, 25, 20, 10, 5, 2, 1].find(
+          (d) => d * pxPerKm <= frame.w * 0.24 && d * pxPerKm >= 60
+        ) ||
+        [1000, 500, 250, 200, 100, 50, 25, 10].find((d) => d * pxPerKm <= frame.w * 0.25) ||
+        50;
+      const barW = Math.min(frame.w * 0.28, Math.max(76, targetKm * pxPerKm));
+      const boxW = barW + 24;
+      const boxH = 42;
+      const boxX = frame.x + frame.w - boxW - 12;
+      const boxY = frame.y + frame.h - boxH - 12;
+      const bx = boxX + 12;
+      const by = boxY + 20;
+
+      ctx.fillStyle = 'rgba(20,25,32,0.92)';
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+      ctx.font = '700 8.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94A3B8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('SKALA PETA', bx, boxY + 5);
+
+      const segW = barW / 4;
+      for (let s = 0; s < 4; s++) {
+        ctx.fillStyle = s % 2 === 0 ? '#F8FAFC' : '#334155';
+        ctx.fillRect(bx + s * segW, by, segW, 5);
+      }
+      ctx.strokeStyle = '#E2E8F0';
       ctx.lineWidth = 0.8;
-      ctx.strokeRect(bx, by, barW, 4);
-      ctx.font = '600 10px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#f8fafc';
+      ctx.strokeRect(bx, by, barW, 5);
+
+      ctx.font = '600 8.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      ctx.fillText('0', bx, by + 8);
       ctx.textAlign = 'center';
-      ctx.fillText(`0 — ${targetKm} km`, bx + barW / 2, by - 7);
+      ctx.fillText(String(targetKm / 2), bx + barW / 2, by + 8);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${targetKm} km`, bx + barW, by + 8);
     }
   }
 
-  // 13. In-Frame Depth / Tectonic Legend (bottom-left)
-  if (config.showSeismicity || config.showPlateBoundaries) {
-    const items: Array<{ label: string; color: string; isLine?: boolean }> = [];
+  // 14. In-Frame Legend: Tectonic + Depth + Magnitude + Field/Meca (bottom-left)
+  const showMagLegend =
+    (hasUserFetchedBmkg || config.showSeismicity) &&
+    (earthquakes.length > 0 || hasUserFetchedBmkg || config.showSeismicity);
+  const showWpLegend = config.showWaypoints && waypoints.length > 0;
+  const showMecaLegend = config.showFocalMechanisms && mechanisms.length > 0;
+  const showLeftLegend =
+    config.showPlateBoundaries || config.showSeismicity || hasUserFetchedBmkg || showWpLegend || showMecaLegend;
+
+  if (showLeftLegend) {
+    type LegEntry = {
+      label: string;
+      color: string;
+      kind: 'line' | 'dot' | 'triangle' | 'diamond' | 'meca' | 'header';
+    };
+    const leftEntries: LegEntry[] = [];
     if (config.showPlateBoundaries) {
-      items.push({ label: 'Subduksi', color: '#ef4444', isLine: true });
-      items.push({ label: 'Sesar Naik', color: '#f97316', isLine: true });
-      items.push({ label: 'Sesar Aktif', color: '#06b6d4', isLine: true });
+      leftEntries.push({ label: 'TEKTONIK', color: '#94A3B8', kind: 'header' });
+      leftEntries.push({ label: 'Subduksi', color: '#DC2626', kind: 'line' });
+      leftEntries.push({ label: 'Sesar Naik', color: '#EA580C', kind: 'line' });
+      leftEntries.push({ label: 'Sesar Aktif', color: '#2563EB', kind: 'line' });
     }
-    if (config.showSeismicity) {
-      DEPTH_BINS.forEach((b) => items.push({ label: `${b.label} km`, color: b.color }));
+    if (config.showSeismicity || hasUserFetchedBmkg) {
+      leftEntries.push({ label: 'KEDALAMAN', color: '#94A3B8', kind: 'header' });
+      DEPTH_BINS.forEach((b) =>
+        leftEntries.push({ label: b.label, color: b.color, kind: 'dot' })
+      );
     }
-    const legW = 112;
-    const legH = 18 + items.length * 14;
+    if (showWpLegend) {
+      leftEntries.push({ label: 'SURVEI', color: '#94A3B8', kind: 'header' });
+      leftEntries.push({ label: 'Stasiun', color: '#059669', kind: 'triangle' });
+      leftEntries.push({ label: 'Titik GPS', color: '#D97706', kind: 'diamond' });
+    }
+    if (showMecaLegend) {
+      leftEntries.push({ label: 'FOCAL MECA', color: '#DC2626', kind: 'meca' });
+    }
+
+    const magLevels = [3.0, 5.0, 6.5, 8.0];
+    const col1W = leftEntries.length > 0 ? 124 : 0;
+    const col2W = showMagLegend ? 106 : 0;
+    const legW = Math.max(118, col1W + col2W + (col1W > 0 && col2W > 0 ? 10 : 0));
+
+    const leftH =
+      18 +
+      leftEntries.reduce((acc, e) => acc + (e.kind === 'header' ? 13 : 14), 0);
+    const rightH = showMagLegend ? 18 + 14 + magLevels.length * 22 : 0;
+    const legH = Math.max(leftH, rightH);
+
     const lx = frame.x + 12;
     const ly = frame.y + frame.h - legH - 12;
-    ctx.fillStyle = 'rgba(13,16,15,0.84)';
+
+    ctx.fillStyle = 'rgba(20,25,32,0.92)';
     ctx.fillRect(lx, ly, legW, legH);
-    ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+    ctx.strokeStyle = 'rgba(148,163,184,0.45)';
     ctx.lineWidth = 1;
     ctx.strokeRect(lx, ly, legW, legH);
 
-    ctx.font = '600 9px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#94a3b8';
-    ctx.textAlign = 'left';
-    ctx.fillText('LEGENDA', lx + 8, ly + 11);
+    // Column 1: Tectonic, Depth, Waypoints, Focal Meca
+    let cyItem = ly + 11;
+    leftEntries.forEach((it) => {
+      if (it.kind === 'header') {
+        ctx.font = '700 8.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#94A3B8';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(it.label, lx + 9, cyItem);
+        cyItem += 13;
+        return;
+      }
 
-    items.forEach((it, idx) => {
-      const iy = ly + 23 + idx * 14;
-      if (it.isLine) {
+      if (it.kind === 'line') {
         ctx.strokeStyle = it.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(lx + 8, iy);
-        ctx.lineTo(lx + 20, iy);
+        ctx.moveTo(lx + 9, cyItem);
+        ctx.lineTo(lx + 21, cyItem);
         ctx.stroke();
-      } else {
+      } else if (it.kind === 'dot') {
         ctx.fillStyle = it.color;
         ctx.beginPath();
-        ctx.arc(lx + 14, iy, 3.8, 0, Math.PI * 2);
+        ctx.arc(lx + 15, cyItem, 3.8, 0, Math.PI * 2);
         ctx.fill();
+      } else if (it.kind === 'triangle') {
+        ctx.fillStyle = it.color;
+        ctx.beginPath();
+        ctx.moveTo(lx + 15, cyItem - 4.2);
+        ctx.lineTo(lx + 19.2, cyItem + 3.5);
+        ctx.lineTo(lx + 10.8, cyItem + 3.5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (it.kind === 'diamond') {
+        ctx.fillStyle = it.color;
+        ctx.beginPath();
+        ctx.moveTo(lx + 15, cyItem - 4.2);
+        ctx.lineTo(lx + 19.2, cyItem);
+        ctx.lineTo(lx + 15, cyItem + 4.2);
+        ctx.lineTo(lx + 10.8, cyItem);
+        ctx.closePath();
+        ctx.fill();
+      } else if (it.kind === 'meca') {
+        drawBeachballOnCanvas(ctx, lx + 15, cyItem, 5, 315, 45, 90, '#DC2626', '#F8FAFC', '#E2E8F0', false);
       }
-      ctx.fillStyle = '#e2e8f0';
+
+      ctx.fillStyle = '#E2E8F0';
       ctx.font = '500 9.5px "JetBrains Mono", monospace';
-      ctx.fillText(it.label, lx + 26, iy + 3);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(it.label, lx + 26, cyItem);
+      cyItem += 14;
     });
+
+    // Divider & Column 2: Magnitude Scale (proportional circles)
+    if (showMagLegend) {
+      const col2X = lx + (col1W > 0 ? col1W + 6 : 9);
+      if (col1W > 0) {
+        ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(col2X - 4, ly + 7);
+        ctx.lineTo(col2X - 4, ly + legH - 7);
+        ctx.stroke();
+      }
+
+      ctx.font = '700 8.5px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94A3B8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MAGNITUDO', col2X + 4, ly + 11);
+
+      let my = ly + 28;
+      for (const m of magLevels) {
+        const rawR = Math.max(3.2, 2.8 * Math.pow(1.4, Math.max(0, m - 2.8)) * config.eqScale);
+        const r = Math.min(13.5, rawR);
+        ctx.beginPath();
+        ctx.arc(col2X + 18, my, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(248,250,252,0.18)';
+        ctx.fill();
+        ctx.strokeStyle = '#F8FAFC';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = '500 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`M ${m.toFixed(1)}`, col2X + 36, my);
+        my += 23;
+      }
+    }
   }
 
   ctx.restore(); // End clip inside frame
 
-  // 14. Outer Frame, Zebra Border & Coordinate Tick Labels
+  // 15. Outer Frame, Zebra Border & Coordinate Tick Labels
   if (config.frameStyle !== 'none') {
     const bw = config.frameStyle === 'fancy' ? 6 : 2;
     ctx.strokeStyle = paperInk;
@@ -1167,9 +1469,9 @@ async function renderGmtPublicationCanvas(
     }
   }
 
-  // 15. Optional DEM Elevation Colorbar
+  // 16. Optional DEM Elevation Colorbar
   if (config.showColorbar && showDem) {
-    const barW = Math.min(360, frame.w * 0.65);
+    const barW = Math.min(360, frame.w * 0.55);
     const barH = 12;
     const bx = frame.x + (frame.w - barW) / 2;
     const by = frame.y + frame.h + 36;
@@ -1192,6 +1494,13 @@ async function renderGmtPublicationCanvas(
     ctx.fillText('+4000 m', bx + barW, by + barH + 4);
   }
 
+  // 17. Footer Source Attribution
+  ctx.font = '500 9px "JetBrains Mono", monospace';
+  ctx.fillStyle = paperMuted;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('TerraGMS · BMKG InaTEWS · PuSGeN 2020', frame.x + frame.w, h - 10);
+
   ctx.restore();
   return { w, h };
 }
@@ -1209,6 +1518,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       selectedEqId,
       selectedEq,
       showIsoseismal = false,
+      hasUserFetchedBmkg = false,
       selectedMecaId,
       onRegionChange,
       onResetRegion,
@@ -1236,6 +1546,8 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
     const mecaGroupRef = useRef<L.LayerGroup | null>(null);
     const isoseismalGroupRef = useRef<L.LayerGroup | null>(null);
     const userGpsGroupRef = useRef<L.LayerGroup | null>(null);
+    const eqMarkersRef = useRef<Map<string, L.CircleMarker>>(new Map());
+    const lastOpenedEqIdRef = useRef<string | null>(null);
     const [locatingGps, setLocatingGps] = useState(false);
 
     const isProgrammaticMoveRef = useRef(false);
@@ -1278,6 +1590,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
     } | null>(null);
     const [currentZoom, setCurrentZoom] = useState(5);
     const [showBasemapMenu, setShowBasemapMenu] = useState(false);
+    const [legendCollapsed, setLegendCollapsed] = useState(false);
 
     const visibleEarthquakes = useMemo(() => {
       return earthquakes
@@ -1310,7 +1623,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
         maxBoundsViscosity: 0.65,
       });
 
-      const canvasRenderer = L.canvas({ padding: 0.5 });
+      const canvasRenderer = L.canvas({ padding: 0.5, tolerance: 14 });
       canvasRendererRef.current = canvasRenderer;
 
       gridGroupRef.current = L.layerGroup().addTo(map);
@@ -1579,12 +1892,12 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
         const latlngs = seg.coords.map(([lon, lat]) => [lat, lon] as [number, number]);
         const color =
           seg.type === 'subduction'
-            ? '#ef4444'
+            ? '#DC2626'
             : seg.type === 'thrust'
-              ? '#f97316'
+              ? '#EA580C'
               : seg.type === 'ridge'
-                ? '#eab308'
-                : '#06b6d4';
+                ? '#CA8A04'
+                : '#2563EB';
 
         const poly = L.polyline(latlngs, {
           renderer,
@@ -1618,7 +1931,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
               className: 'terragmt-div-icon',
               iconSize: [12, 12],
               iconAnchor: [6, 6],
-              html: `<svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${angle}deg)"><polygon points="6,1 11,9 6,7" fill="#ef4444"/></svg>`,
+              html: `<svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${angle}deg)"><polygon points="6,1 11,9 6,7" fill="#DC2626"/></svg>`,
             });
             L.marker([mLat, mLon], { icon, interactive: false }).addTo(grp);
           }
@@ -1652,10 +1965,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           [crossSection.lat1 - ny, crossSection.lon1 - nx],
         ],
         {
-          color: '#06b6d4',
+          color: '#2563EB',
           weight: 1,
           dashArray: '4 4',
-          fillColor: '#06b6d4',
+          fillColor: '#2563EB',
           fillOpacity: 0.14,
           interactive: false,
         }
@@ -1666,7 +1979,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           [crossSection.lat1, crossSection.lon1],
           [crossSection.lat2, crossSection.lon2],
         ],
-        { color: '#06b6d4', weight: 2.6, interactive: false }
+        { color: '#2563EB', weight: 2.6, interactive: false }
       ).addTo(grp);
 
       [
@@ -1679,7 +1992,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             className: 'terragmt-div-icon',
             iconSize: [28, 28],
             iconAnchor: [14, 14],
-            html: `<div style="display:flex;flex-direction:column;align-items:center;"><span style="font:700 10px 'JetBrains Mono',monospace;color:#fff;background:#0891b2;padding:1px 5px;border-radius:4px;border:1px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.5);">${pt.lbl}</span></div>`,
+            html: `<div style="display:flex;flex-direction:column;align-items:center;"><span style="font:700 10px 'JetBrains Mono',monospace;color:#fff;background:#1E40AF;padding:1px 5px;border-radius:3px;border:1px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.45);">${pt.lbl}</span></div>`,
           }),
         }).addTo(grp);
       });
@@ -1697,7 +2010,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           [ruler.lat1, ruler.lon1],
           [ruler.lat2, ruler.lon2],
         ],
-        { color: '#f59e0b', weight: 2.4, dashArray: '6 4', interactive: false }
+        { color: '#D97706', weight: 2.4, dashArray: '6 4', interactive: false }
       ).addTo(grp);
 
       const distKm = haversineKm(ruler.lon1, ruler.lat1, ruler.lon2, ruler.lat2);
@@ -1709,7 +2022,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           className: 'terragmt-div-icon',
           iconSize: [120, 22],
           iconAnchor: [60, 11],
-          html: `<div style="text-align:center;"><span style="font:600 10px 'JetBrains Mono',monospace;color:#fcd34d;background:rgba(11,14,20,0.85);padding:2px 6px;border-radius:5px;border:1px solid rgba(245,158,11,0.5);white-space:nowrap;">${distKm.toFixed(1)} km · ${az}°</span></div>`,
+          html: `<div style="text-align:center;"><span style="font:600 10px 'JetBrains Mono',monospace;color:#FDE68A;background:#1B222C;padding:2px 6px;border-radius:4px;border:1px solid #D97706;white-space:nowrap;">${distKm.toFixed(1)} km · ${az}°</span></div>`,
         }),
       }).addTo(grp);
 
@@ -1723,42 +2036,87 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             className: 'terragmt-div-icon',
             iconSize: [24, 24],
             iconAnchor: [12, 12],
-            html: `<div style="display:flex;justify-content:center;"><span style="font:700 9.5px 'JetBrains Mono',monospace;color:#0f172a;background:#f59e0b;padding:1px 4px;border-radius:4px;border:1px solid #fff;">${pt.lbl}</span></div>`,
+            html: `<div style="display:flex;justify-content:center;"><span style="font:700 9.5px 'JetBrains Mono',monospace;color:#111827;background:#D97706;padding:1px 4px;border-radius:3px;border:1px solid #fff;">${pt.lbl}</span></div>`,
           }),
         }).addTo(grp);
       });
     }, [ruler]);
 
-    // Seismicity Circles via fast Leaflet Canvas Renderer
+    // Seismicity Circles via fast Leaflet Canvas Renderer (hover tooltip + click popup)
     useEffect(() => {
       const grp = seismicityGroupRef.current;
       const renderer = canvasRendererRef.current;
       if (!grp || !renderer) return;
       grp.clearLayers();
+      eqMarkersRef.current.clear();
       if (!config.showSeismicity) return;
 
       for (const eq of visibleEarthquakes) {
-        const isSel = eq.id === selectedEqId;
         const radius = Math.max(
-          3,
+          3.2,
           2.6 * Math.pow(1.4, Math.max(0, eq.mag - 2.8)) * config.eqScale
         );
         const marker = L.circleMarker([eq.lat, eq.lon], {
           renderer,
           radius,
           fillColor: getDepthColor(eq.depth),
-          fillOpacity: isSel ? 1 : 0.85,
-          color: isSel ? '#ffffff' : '#0f172a',
-          weight: isSel ? 2.5 : 0.9,
+          fillOpacity: 0.86,
+          color: '#0f172a',
+          weight: 0.9,
         });
+
+        marker.bindTooltip(
+          `M ${eq.mag.toFixed(1)} · ${escapeHtml(eq.place)} (${eq.depth.toFixed(0)} km)`,
+          { direction: 'top', offset: [0, -radius] }
+        );
+        marker.bindPopup(buildEarthquakePopupHtml(eq), {
+          maxWidth: 270,
+          minWidth: 200,
+          autoPanPaddingTopLeft: L.point(16, 72),
+          autoPanPaddingBottomRight: L.point(64, 52),
+        });
+
         marker.on('click', (ev) => {
           L.DomEvent.stopPropagation(ev);
+          if (interactionModeRef.current !== 'inspect') {
+            onMapPickCoordRef.current(
+              Number(eq.lon.toFixed(3)),
+              Number(eq.lat.toFixed(3))
+            );
+            return;
+          }
+          lastOpenedEqIdRef.current = eq.id;
           onSelectEqRef.current(eq);
           onSelectMecaRef.current(null);
+          marker.openPopup();
         });
+
+        eqMarkersRef.current.set(eq.id, marker);
         marker.addTo(grp);
       }
-    }, [config.showSeismicity, config.eqScale, visibleEarthquakes, selectedEqId]);
+    }, [config.showSeismicity, config.eqScale, visibleEarthquakes]);
+
+    // Highlight selected earthquake & open popup seamlessly without rebuilding canvas
+    useEffect(() => {
+      eqMarkersRef.current.forEach((marker, id) => {
+        const isSel = id === selectedEqId;
+        marker.setStyle({
+          color: isSel ? '#ffffff' : '#0f172a',
+          weight: isSel ? 2.8 : 0.9,
+          fillOpacity: isSel ? 1 : 0.86,
+        });
+        if (isSel) {
+          marker.bringToFront();
+          if (lastOpenedEqIdRef.current !== id) {
+            lastOpenedEqIdRef.current = id;
+            marker.openPopup();
+          }
+        }
+      });
+      if (!selectedEqId) {
+        lastOpenedEqIdRef.current = null;
+      }
+    }, [selectedEqId, config.showSeismicity, visibleEarthquakes]);
 
     // Field Survey Waypoints
     useEffect(() => {
@@ -1779,7 +2137,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             className: 'terragmt-div-icon',
             iconSize: [90, 32],
             iconAnchor: [45, 8],
-            html: `<div style="display:flex;flex-direction:column;align-items:center;"><svg width="16" height="16" viewBox="0 0 16 16">${shapeSvg}</svg><span style="margin-top:1px;font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:rgba(11,14,20,0.78);padding:0 4px;border-radius:3px;white-space:nowrap;">${wp.name}</span></div>`,
+            html: `<div style="display:flex;flex-direction:column;align-items:center;"><svg width="16" height="16" viewBox="0 0 16 16">${shapeSvg}</svg><span style="margin-top:1px;font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:#1B222C;padding:0 4px;border-radius:3px;border:1px solid #2B3544;white-space:nowrap;">${wp.name}</span></div>`,
           }),
         });
         const elevLine =
@@ -1830,7 +2188,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             className: 'terragmt-div-icon',
             iconSize: [140, 20],
             iconAnchor: [70, 10],
-            html: `<div style="text-align:center;"><span style="font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:rgba(13,16,15,0.85);padding:1px 5px;border-radius:4px;border:1px solid ${lvl.color};white-space:nowrap;">${lvl.label} · ${Math.round(rEpiKm)} km</span></div>`,
+            html: `<div style="text-align:center;"><span style="font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:#1B222C;padding:1px 5px;border-radius:3px;border:1px solid ${lvl.color};white-space:nowrap;">${lvl.label} · ${Math.round(rEpiKm)} km</span></div>`,
           }),
         }).addTo(grp);
       }
@@ -1864,14 +2222,14 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             meca.rake,
             meca.color,
             '#f8fafc',
-            isSel ? '#06b6d4' : '#0f172a',
+            isSel ? '#2563EB' : '#0f172a',
             false
           );
         }
 
         const dataUrl = off.toDataURL();
         const labelHtml = meca.label
-          ? `<span style="margin-top:1px;font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:rgba(11,14,20,0.82);padding:0 4px;border-radius:3px;white-space:nowrap;">${meca.label}</span>`
+          ? `<span style="margin-top:1px;font:600 9.5px 'JetBrains Mono',monospace;color:#f8fafc;background:#1B222C;padding:0 4px;border-radius:3px;border:1px solid #2B3544;white-space:nowrap;">${meca.label}</span>`
           : '';
 
         const marker = L.marker([meca.lat, meca.lon], {
@@ -1907,7 +2265,8 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             ruler,
             selectedEq ?? null,
             selectedMecaId,
-            showIsoseismal
+            showIsoseismal,
+            hasUserFetchedBmkg
           );
           const fileName = `${(config.title || 'peta_indonesia_gmt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png`;
           await new Promise<void>((resolve) => {
@@ -1944,7 +2303,8 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             ruler,
             selectedEq ?? null,
             selectedMecaId,
-            showIsoseismal
+            showIsoseismal,
+            hasUserFetchedBmkg
           );
           const pngDataUrl = exportCanvas.toDataURL('image/png');
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
@@ -1971,7 +2331,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
               radius: 7,
               color: '#ffffff',
               weight: 2.5,
-              fillColor: '#06b6d4',
+              fillColor: '#2563EB',
               fillOpacity: 1,
             })
               .bindTooltip(`Target: ${lat.toFixed(4)}°, ${lon.toFixed(4)}°`)
@@ -1983,6 +2343,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
         config,
         crossSection,
         earthquakes,
+        hasUserFetchedBmkg,
         mechanisms,
         ruler,
         selectedEq,
@@ -2006,17 +2367,17 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             grp.clearLayers();
             L.circle([lat, lon], {
               radius: Math.min(5000, Math.max(30, acc)),
-              color: '#06b6d4',
+              color: '#2563EB',
               weight: 1,
-              fillColor: '#06b6d4',
-              fillOpacity: 0.16,
+              fillColor: '#2563EB',
+              fillOpacity: 0.14,
               interactive: false,
             }).addTo(grp);
             L.circleMarker([lat, lon], {
               radius: 7,
               color: '#ffffff',
               weight: 2.5,
-              fillColor: '#0284c7',
+              fillColor: '#1E40AF',
               fillOpacity: 1,
             })
               .bindTooltip(`Posisi GPS Anda (±${acc} m)`)
@@ -2049,7 +2410,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
     ];
 
     return (
-      <div className="absolute inset-0 w-full h-full overflow-hidden bg-[#F3F1EC] dark:bg-[#0D100F]">
+      <div className="absolute inset-0 w-full h-full overflow-hidden bg-[#F5F6F3] dark:bg-[#141920]">
         {/* Full-box Edge-to-Edge Leaflet Map */}
         <div
           ref={mapContainerRef}
@@ -2059,7 +2420,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
         />
 
         {interactionMode !== 'inspect' && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] flex items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-md whitespace-nowrap">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[500] flex items-center gap-2 rounded bg-[#1E40AF] dark:bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md whitespace-nowrap">
             <Crosshair className="w-4 h-4 shrink-0" />
             <span>
               {interactionMode === 'pick-transect-a' && 'Tap peta untuk titik awal Penampang (A)'}
@@ -2078,10 +2439,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             type="button"
             onClick={() => setShowBasemapMenu((v) => !v)}
             aria-label="Pilih peta dasar dan layer"
-            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded border text-xs font-semibold shadow-sm transition-colors ${
               showBasemapMenu
-                ? 'border-teal-600 bg-teal-700 text-white'
-                : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:border-teal-600'
+                ? 'border-[#1E40AF] bg-[#1E40AF] dark:border-blue-600 dark:bg-blue-600 text-white'
+                : 'border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:border-[#1E40AF]'
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -2089,9 +2450,9 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           </button>
 
           {showBasemapMenu && (
-            <div className="w-72 max-h-[70vh] overflow-y-auto rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md p-3 shadow-xl text-xs flex flex-col gap-3">
+            <div className="w-72 max-h-[70vh] overflow-y-auto rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-3 shadow-lg text-xs flex flex-col gap-3">
               <div>
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5">
+                <div className="text-[11px] font-semibold text-[#4B5563] dark:text-[#8B949E] mb-1.5">
                   Pilih Peta Dasar (Gratis)
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2108,10 +2469,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
                             ...(id === 'gmt-terrain' ? { showTopography: true } : {}),
                           })
                         }
-                        className={`px-2.5 py-2 rounded-lg border text-left transition-colors ${
+                        className={`px-2.5 py-2 rounded border text-left transition-colors ${
                           active
-                            ? 'border-teal-600 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                            : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-700 dark:text-stone-300 hover:border-stone-400'
+                            ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                            : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#111827] dark:text-[#E6EDF3] hover:border-[#4B5563]'
                         }`}
                       >
                         <div className="font-medium truncate">{spec.short}</div>
@@ -2122,8 +2483,8 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#D3CFC3] dark:border-[#27312D]">
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5">
+              <div className="pt-2 border-t border-[#CBD2D9] dark:border-[#2B3544]">
+                <div className="text-[11px] font-semibold text-[#4B5563] dark:text-[#8B949E] mb-1.5">
                   Layer Geofisika (Aktifkan Sesuai Kebutuhan)
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2136,10 +2497,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
                         onClick={() =>
                           onUpdateConfig({ [item.key]: !active } as Partial<MapConfig>)
                         }
-                        className={`flex items-center justify-between px-2.5 py-2 rounded-lg border text-[11px] font-medium transition-colors ${
+                        className={`flex items-center justify-between px-2.5 py-2 rounded border text-[11px] font-medium transition-colors ${
                           active
-                            ? 'border-teal-600/60 bg-teal-700/15 text-teal-800 dark:text-teal-300'
-                            : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-500 dark:text-stone-400'
+                            ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:text-blue-300'
+                            : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E]'
                         }`}
                       >
                         <span className="truncate">{item.label}</span>
@@ -2155,48 +2516,181 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           )}
         </div>
 
-        {/* Active Legends (only shown when respective layers are turned ON by user) */}
-        {(config.showSeismicity || config.showPlateBoundaries) && (
-          <div className="hidden sm:flex flex-col gap-2 absolute bottom-12 left-3 z-[450] pointer-events-none">
-            {config.showPlateBoundaries && (
-              <div className="rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#0D100F]/92 backdrop-blur-sm px-2.5 py-2 text-[10px] font-mono text-stone-200">
-                <div className="font-semibold mb-1 text-[9px] text-stone-400">
-                  TEKTONIK PuSGeN
-                </div>
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-0.5 bg-[#ef4444] inline-block" />
-                    <span>Subduksi</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-0.5 bg-[#f97316] inline-block" />
-                    <span>Sesar Naik / Thrust</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-0.5 bg-[#06b6d4] inline-block" />
-                    <span>Sesar Aktif</span>
-                  </div>
-                </div>
-              </div>
-            )}
-            {config.showSeismicity && (
-              <div className="rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#0D100F]/92 backdrop-blur-sm px-2.5 py-2 text-[10px] font-mono text-stone-200">
-                <div className="font-semibold mb-1 text-[9px] text-stone-400">DEPTH (KM)</div>
-                <div className="flex flex-col gap-1">
-                  {DEPTH_BINS.map((bin) => (
-                    <div key={bin.label} className="flex items-center gap-1.5">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full inline-block"
-                        style={{ backgroundColor: bin.color }}
-                      />
-                      <span>{bin.label}</span>
+        {/* Active Legends (visible on mobile & desktop whenever any geophysical layer is ON) */}
+        {(() => {
+          const demActive =
+            config.showTopography || config.basemap === 'gmt-terrain' || config.hillshade;
+          const magLegendActive = config.showSeismicity || (hasUserFetchedBmkg && earthquakes.length > 0);
+          const anyLegendActive =
+            config.showSeismicity ||
+            config.showPlateBoundaries ||
+            config.showFocalMechanisms ||
+            config.showWaypoints ||
+            config.showCoastlines ||
+            config.showGrid ||
+            demActive ||
+            magLegendActive;
+          if (!anyLegendActive) return null;
+
+          const demGradient = (() => {
+            const stops = [-6000, -3000, -500, 0, 1000, 2500, 4000].map((z, idx, arr) => {
+              const [r, g, b] = sampleCptRgb(config.cpt, z);
+              const pct = Math.round((idx / (arr.length - 1)) * 100);
+              return `rgb(${r},${g},${b}) ${pct}%`;
+            });
+            return `linear-gradient(90deg, ${stops.join(', ')})`;
+          })();
+
+          return (
+            <div className="flex flex-col gap-1.5 absolute bottom-10 left-3 z-[450] max-w-[calc(100vw-78px)] sm:max-w-[380px] pointer-events-none">
+              <button
+                type="button"
+                onClick={() => setLegendCollapsed((v) => !v)}
+                className="pointer-events-auto self-start inline-flex items-center gap-1.5 rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2 py-1 text-[10px] font-mono font-semibold text-[#111827] dark:text-[#E6EDF3] shadow-sm hover:border-[#1E40AF] dark:hover:border-blue-400"
+              >
+                <span>LEGENDA LAYER</span>
+                {legendCollapsed ? (
+                  <ChevronUp className="w-3 h-3 text-[#4B5563] dark:text-[#8B949E]" />
+                ) : (
+                  <ChevronDown className="w-3 h-3 text-[#4B5563] dark:text-[#8B949E]" />
+                )}
+              </button>
+
+              {!legendCollapsed && (
+                <div className="rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2.5 py-2 text-[10px] font-mono text-[#111827] dark:text-[#E6EDF3] shadow-sm flex flex-col gap-2">
+                  {(config.showPlateBoundaries || config.showCoastlines || config.showGrid) && (
+                    <div>
+                      <div className="font-semibold mb-1 text-[9px] text-[#4B5563] dark:text-[#8B949E]">
+                        TEKTONIK &amp; VEKTOR
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        {config.showPlateBoundaries && (
+                          <>
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-3.5 h-0.5 bg-[#DC2626] inline-block" />
+                              <span>Subduksi</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-3.5 h-0.5 bg-[#EA580C] inline-block" />
+                              <span>Sesar Naik</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-3.5 h-0.5 bg-[#2563EB] inline-block" />
+                              <span>Sesar Aktif</span>
+                            </div>
+                          </>
+                        )}
+                        {config.showCoastlines && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3.5 h-0.5 bg-[#0284C7] inline-block" />
+                            <span>Garis Pantai 10m</span>
+                          </div>
+                        )}
+                        {config.showGrid && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-3.5 border-t border-dashed border-[#64748B] inline-block" />
+                            <span>Grid Koordinat</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  ))}
+                  )}
+
+                  {(config.showSeismicity || magLegendActive) && (
+                    <div className="grid grid-cols-2 gap-3 pt-0.5">
+                      <div>
+                        <div className="font-semibold mb-1 text-[9px] text-[#4B5563] dark:text-[#8B949E]">
+                          KEDALAMAN
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          {DEPTH_BINS.map((bin) => (
+                            <div key={bin.label} className="flex items-center gap-1.5">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                                style={{ backgroundColor: bin.color }}
+                              />
+                              <span className="whitespace-nowrap">{bin.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="font-semibold mb-1 text-[9px] text-[#4B5563] dark:text-[#8B949E]">
+                          MAGNITUDO
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          {[3.0, 5.0, 6.5, 8.0].map((m) => {
+                            const d = Math.min(
+                              20,
+                              Math.max(
+                                6,
+                                Math.round(
+                                  2 * Math.max(3.2, 2.6 * Math.pow(1.4, Math.max(0, m - 2.8)) * config.eqScale)
+                                )
+                              )
+                            );
+                            return (
+                              <div key={m} className="flex items-center gap-1.5">
+                                <span className="w-5 flex items-center justify-center shrink-0">
+                                  <span
+                                    className="rounded-full border border-[#111827] dark:border-[#E6EDF3] bg-[#64748B]/25 inline-block"
+                                    style={{ width: `${d}px`, height: `${d}px` }}
+                                  />
+                                </span>
+                                <span>M {m.toFixed(1)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {demActive && (
+                    <div>
+                      <div className="flex items-center justify-between font-semibold mb-1 text-[9px] text-[#4B5563] dark:text-[#8B949E]">
+                        <span>ELEVASI DEM ({CPT_PALETTES[config.cpt].name})</span>
+                        {config.showContours && <span>+ Kontur 500m</span>}
+                      </div>
+                      <div
+                        className="h-2 w-full rounded-sm border border-[#CBD2D9] dark:border-[#2B3544]"
+                        style={{ background: demGradient }}
+                      />
+                      <div className="flex justify-between text-[8.5px] text-[#4B5563] dark:text-[#8B949E] mt-0.5">
+                        <span>-6000 m</span>
+                        <span>0 m</span>
+                        <span>+4000 m</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {(config.showFocalMechanisms || config.showWaypoints) && (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[9.5px]">
+                      {config.showFocalMechanisms && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3 h-3 rounded-full border border-[#111827] dark:border-[#E6EDF3] inline-block bg-[linear-gradient(135deg,#DC2626_50%,#F8FAFC_50%)]" />
+                          <span>Focal Mechanism</span>
+                        </div>
+                      )}
+                      {config.showWaypoints && (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rotate-45 bg-[#D97706] inline-block border border-white dark:border-[#1B222C]" />
+                            <span>Titik Survei</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-b-[9px] border-b-[#059669] inline-block" />
+                            <span>Stasiun</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })()}
 
         {/* GPS Locate + Zoom / Reset HUD */}
         <div className="absolute bottom-7 right-3 z-[500] flex flex-col gap-1.5">
@@ -2205,10 +2699,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             onClick={handleLocateMe}
             aria-label="Pusatkan ke lokasi GPS saya"
             title="Lokasi GPS Saya"
-            className={`w-11 h-11 flex items-center justify-center rounded-lg border backdrop-blur-sm transition-colors shadow-sm ${
+            className={`w-11 h-11 flex items-center justify-center rounded border transition-colors shadow-sm ${
               locatingGps
-                ? 'border-teal-600 bg-teal-700 text-white animate-pulse'
-                : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:text-teal-700 dark:hover:text-teal-400'
+                ? 'border-[#1E40AF] bg-[#1E40AF] dark:border-blue-600 dark:bg-blue-600 text-white'
+                : 'border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:text-[#1E40AF] dark:hover:text-blue-400'
             }`}
           >
             <LocateFixed className="w-4 h-4" />
@@ -2217,7 +2711,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             type="button"
             onClick={handleZoomIn}
             aria-label="Perbesar peta"
-            className="w-11 h-11 flex items-center justify-center rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 backdrop-blur-sm text-stone-700 dark:text-stone-200 hover:text-teal-700 dark:hover:text-teal-400 transition-colors shadow-sm"
+            className="w-11 h-11 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:text-[#1E40AF] dark:hover:text-blue-400 transition-colors shadow-sm"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -2225,7 +2719,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             type="button"
             onClick={handleZoomOut}
             aria-label="Perkecil peta"
-            className="w-11 h-11 flex items-center justify-center rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 backdrop-blur-sm text-stone-700 dark:text-stone-200 hover:text-teal-700 dark:hover:text-teal-400 transition-colors shadow-sm"
+            className="w-11 h-11 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:text-[#1E40AF] dark:hover:text-blue-400 transition-colors shadow-sm"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -2233,23 +2727,23 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             type="button"
             onClick={onResetRegion}
             aria-label="Reset batas wilayah Indonesia"
-            className="w-11 h-11 flex items-center justify-center rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 backdrop-blur-sm text-stone-700 dark:text-stone-200 hover:text-teal-700 dark:hover:text-teal-400 transition-colors shadow-sm"
+            className="w-11 h-11 flex items-center justify-center rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3] hover:text-[#1E40AF] dark:hover:text-blue-400 transition-colors shadow-sm"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
         </div>
 
         {/* Live Coordinate & Zoom HUD */}
-        <div className="absolute bottom-2.5 left-3 z-[450] pointer-events-none rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 backdrop-blur-sm px-2.5 py-1 text-[11px] font-mono tabular-nums text-stone-700 dark:text-stone-300">
+        <div className="absolute bottom-2.5 left-3 z-[450] pointer-events-none rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#111827] dark:text-[#E6EDF3] shadow-sm">
           {cursorCoord ? (
             <div className="flex items-center gap-2">
               <span>{formatCoord(cursorCoord.lon, 'lon')}</span>
-              <span className="text-stone-400">/</span>
+              <span className="text-[#4B5563] dark:text-[#8B949E]">/</span>
               <span>{formatCoord(cursorCoord.lat, 'lat')}</span>
               {cursorCoord.elev !== null && (
                 <>
-                  <span className="text-stone-400">·</span>
-                  <span className="text-teal-700 dark:text-teal-400">
+                  <span className="text-[#4B5563] dark:text-[#8B949E]">·</span>
+                  <span className="text-[#1E40AF] dark:text-blue-400 font-semibold">
                     {cursorCoord.elev >= 0
                       ? `+${Math.round(cursorCoord.elev)}`
                       : Math.round(cursorCoord.elev)}{' '}
@@ -2257,8 +2751,8 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
                   </span>
                 </>
               )}
-              <span className="text-stone-400">·</span>
-              <span className="text-stone-400">Z{currentZoom}</span>
+              <span className="text-[#4B5563] dark:text-[#8B949E]">·</span>
+              <span className="text-[#4B5563] dark:text-[#8B949E]">Z{currentZoom}</span>
             </div>
           ) : (
             <div>
