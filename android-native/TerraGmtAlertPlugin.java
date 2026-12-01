@@ -1,14 +1,19 @@
 package id.terragmt.indonesia;
 
 import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -18,9 +23,13 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
 /**
  * Capacitor plugin bridging TerraGMT web UI with Android ForegroundService,
- * battery optimization exemption, and Android 13-16 notification permissions.
+ * battery optimization exemption, Android 13-16 notification permissions,
+ * and MediaStore PNG/SVG file export.
  */
 @CapacitorPlugin(name = "TerraGmtAlert")
 public class TerraGmtAlertPlugin extends Plugin {
@@ -169,5 +178,72 @@ public class TerraGmtAlertPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void saveExportFile(PluginCall call) {
+        String fileName = call.getString("fileName", "TerraGMS_" + System.currentTimeMillis() + ".png");
+        String mimeType = call.getString("mimeType", "image/png");
+        String data = call.getString("data");
+        boolean isText = Boolean.TRUE.equals(call.getBoolean("isText", false));
+
+        if (data == null || data.isEmpty()) {
+            call.reject("Data export kosong");
+            return;
+        }
+
+        try {
+            byte[] fileBytes;
+            if (isText) {
+                fileBytes = data.getBytes(StandardCharsets.UTF_8);
+            } else {
+                String base64Part = data.contains(",") ? data.substring(data.indexOf(",") + 1) : data;
+                fileBytes = Base64.decode(base64Part, Base64.DEFAULT);
+            }
+
+            ContentResolver resolver = getContext().getContentResolver();
+            ContentValues values = new ContentValues();
+            boolean isImage = mimeType.startsWith("image/") && !mimeType.contains("svg");
+
+            Uri collectionUri;
+            String relativePath;
+            if (isImage) {
+                collectionUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                relativePath = Environment.DIRECTORY_PICTURES + "/TerraGMS";
+            } else {
+                collectionUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                relativePath = Environment.DIRECTORY_DOWNLOADS + "/TerraGMS";
+            }
+
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            Uri fileUri = resolver.insert(collectionUri, values);
+            if (fileUri == null) {
+                call.reject("Gagal membuat file di penyimpanan Android");
+                return;
+            }
+
+            try (OutputStream out = resolver.openOutputStream(fileUri)) {
+                if (out == null) {
+                    call.reject("Gagal menulis file");
+                    return;
+                }
+                out.write(fileBytes);
+            }
+
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(fileUri, values, null, null);
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("path", relativePath + "/" + fileName);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Gagal menyimpan file: " + e.getMessage(), e);
+        }
     }
 }
