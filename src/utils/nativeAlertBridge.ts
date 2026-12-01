@@ -29,6 +29,12 @@ interface TerraGmtAlertPluginApi {
   requestBatteryOptimizationExemption(): Promise<{ requested: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   triggerTestNotification(options: { title: string; body: string }): Promise<{ ok: boolean }>;
+  saveExportFile(options: {
+    fileName: string;
+    mimeType: string;
+    data: string;
+    isText?: boolean;
+  }): Promise<{ ok: boolean; path?: string }>;
 }
 
 function getCapacitorBridge(): {
@@ -145,5 +151,26 @@ export async function triggerNativeNotification(title: string, body: string): Pr
     return Boolean(res?.ok);
   } catch {
     return false;
+  }
+}
+
+export async function saveNativeExportFile(
+  fileName: string,
+  mimeType: string,
+  data: string,
+  isText = false
+): Promise<{ ok: boolean; path?: string }> {
+  const { isNative, plugin } = getCapacitorBridge();
+  if (!isNative || !plugin) return { ok: false };
+  try {
+    const res = await plugin.saveExportFile({
+      fileName,
+      mimeType,
+      data,
+      isText,
+    });
+    return { ok: Boolean(res?.ok), path: res?.path };
+  } catch {
+    return { ok: false };
   }
 }
