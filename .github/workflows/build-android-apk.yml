@@ -20,14 +20,12 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: '24'
-          cache: 'npm'
 
       - name: Setup Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
 
       - name: Setup Android SDK (API 29-36 / Android 10-16)
         uses: android-actions/setup-android@v3
@@ -39,16 +37,21 @@ jobs:
 
       - name: Install web dependencies & build production bundle
         run: |
-          npm ci || npm install
+          npm install
           npm run build
 
       - name: Initialize Capacitor 8 Android project & generate native icon/splash
         run: |
           npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/assets@latest @capacitor/splash-screen@latest
+          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
+            npx cap init "TerraGMS" "id.terragmt.indonesia" --web-dir dist
+          fi
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          npx @capacitor/assets generate --android --iconBackgroundColor '#16324F' --splashBackgroundColor '#F4F5F2'
+          if [ -d "assets" ]; then
+            npx @capacitor/assets generate --android --iconBackgroundColor '#16324F' --splashBackgroundColor '#F4F5F2'
+          fi
           npx cap sync android
 
       - name: Inject native Android Earthquake Foreground Service, BootReceiver & Plugin
