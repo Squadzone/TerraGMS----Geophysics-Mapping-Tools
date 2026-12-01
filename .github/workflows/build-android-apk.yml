@@ -39,8 +39,7 @@ jobs:
 
       - name: Initialize Capacitor 8 Android project & generate native assets
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/splash-screen@^8
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund -D @capacitor/assets@^3
+          npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/splash-screen@^8 @capacitor/assets@^3
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
             npx cap init "TerraGMS" "id.terragmt.indonesia" --web-dir dist
           fi
