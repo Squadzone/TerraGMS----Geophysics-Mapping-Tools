@@ -44,7 +44,7 @@ import type {
 import { CPT_PALETTES, DEPTH_BINS, getDepthColor, sampleCptRgb } from '../utils/cptPalettes';
 import { drawBeachballOnCanvas } from '../utils/focalMechanism';
 import { bearingDeg, formatCoord, haversineKm } from '../utils/geodesy';
-import { isNativeAndroidRuntime } from '../utils/nativeAlertBridge';
+import { isNativeAndroidRuntime, saveNativeExportFile } from '../utils/nativeAlertBridge';
 import { getWaypointCategoryLabel, getWaypointColor } from './FieldSurveyPanel';
 
 export type MapInteractionMode =
@@ -2329,6 +2329,18 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
             hasUserFetchedBmkg
           );
           const fileName = `${(config.title || 'peta_indonesia_gmt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png`;
+
+          if (isNativeAndroidRuntime()) {
+            const dataUrl = exportCanvas.toDataURL('image/png');
+            const res = await saveNativeExportFile(fileName, 'image/png', dataUrl, false);
+            if (res.ok) {
+              alert(`Gambar PNG berhasil disimpan ke Galeri (${res.path || 'Pictures/TerraGMS/' + fileName})`);
+            } else {
+              alert('Gagal menyimpan gambar PNG ke penyimpanan Android.');
+            }
+            return;
+          }
+
           await new Promise<void>((resolve) => {
             exportCanvas.toBlob((blob) => {
               if (blob) {
@@ -2370,10 +2382,22 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <image href="${pngDataUrl}" width="${w}" height="${h}"/>
 </svg>`;
+          const fileName = `${(config.title || 'peta_indonesia_geofisika').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.svg`;
+
+          if (isNativeAndroidRuntime()) {
+            const res = await saveNativeExportFile(fileName, 'image/svg+xml', svg, true);
+            if (res.ok) {
+              alert(`File SVG berhasil disimpan ke ${res.path || 'Downloads/TerraGMS/' + fileName}`);
+            } else {
+              alert('Gagal menyimpan file SVG ke penyimpanan Android.');
+            }
+            return;
+          }
+
           const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
-          link.download = `${(config.title || 'peta_indonesia_geofisika').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.svg`;
+          link.download = fileName;
           link.href = url;
           document.body.appendChild(link);
           link.click();
@@ -2824,6 +2848,3 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       </div>
     );
   }
-);
-
-MapViewport.displayName = 'MapViewport';
