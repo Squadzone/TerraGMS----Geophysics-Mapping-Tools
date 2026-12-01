@@ -5,53 +5,46 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   build-apk:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository (Node 24)
-        uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v5
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
 
       - name: Setup Java 21 (Temurin)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK (API 29-36 / Android 10-16)
-        uses: android-actions/setup-android@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android 16 (API 36) SDK & build-tools
+      - name: Install Android 16 (API 36) & Android 15 (API 35) SDK packages
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          (yes || true) | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install web dependencies & build production bundle
         run: |
-          npm install
+          npm install --no-audit --no-fund
           npm run build
 
-      - name: Initialize Capacitor 8 Android project & generate native icon/splash
+      - name: Initialize Capacitor 8 Android project & generate native assets
         run: |
-          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/assets@latest @capacitor/splash-screen@latest
-          if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
-            npx cap init "TerraGMS" "id.terragmt.indonesia" --web-dir dist
-          fi
+          npm install --no-save --no-audit --no-fund @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/splash-screen@^8
+          npm install --no-save --no-audit --no-fund -D @capacitor/assets@^3
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          if [ -d "assets" ]; then
-            npx @capacitor/assets generate --android --iconBackgroundColor '#16324F' --splashBackgroundColor '#F4F5F2'
-          fi
+          ./node_modules/.bin/capacitor-assets generate --android --iconBackgroundColor '#16324F' --splashBackgroundColor '#F4F5F2'
           npx cap sync android
 
       - name: Inject native Android Earthquake Foreground Service, BootReceiver & Plugin
@@ -86,7 +79,15 @@ jobs:
             sed -i 's/targetSdkVersion = .*/targetSdkVersion = 36/' "$VARS_FILE"
           fi
 
+          PROPS_FILE="android/gradle.properties"
+          if [ -f "$PROPS_FILE" ] && ! grep -q "android.suppressUnsupportedCompileSdk" "$PROPS_FILE"; then
+            echo "" >> "$PROPS_FILE"
+            echo "android.suppressUnsupportedCompileSdk=36" >> "$PROPS_FILE"
+          fi
+
           python3 - << 'PYEOF'
+          import xml.etree.ElementTree as ET
+
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -110,7 +111,10 @@ jobs:
               if p not in xml:
                   perm_block += f'    <uses-permission android:name="{p}" />\n'
           if perm_block:
-              xml = xml.replace("<application", perm_block + "    <application", 1)
+              if "    <application" in xml:
+                  xml = xml.replace("    <application", perm_block + "    <application", 1)
+              else:
+                  xml = xml.replace("<application", perm_block + "<application", 1)
 
           service_xml = "\n".join([
               '        <service',
@@ -133,6 +137,7 @@ jobs:
           if "EarthquakeMonitorService" not in xml:
               xml = xml.replace("</application>", "\n" + service_xml, 1)
 
+          ET.fromstring(xml)
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
           PYEOF
@@ -144,7 +149,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: TerraGMS-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk

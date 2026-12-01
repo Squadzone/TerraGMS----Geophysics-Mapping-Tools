@@ -161,6 +161,51 @@ html.dark .leaflet-tooltip {
   border-color: #2b3544 !important;
 }
 
+.terragms-mmi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(30, 64, 175, 0.45);
+  background: #ffffff;
+  color: #1e40af;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.terragms-mmi-btn:hover {
+  background: rgba(30, 64, 175, 0.08);
+}
+
+html.dark .terragms-mmi-btn {
+  background: #141920;
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+html.dark .terragms-mmi-btn:hover {
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.terragms-mmi-btn.is-active,
+html.dark .terragms-mmi-btn.is-active {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.terragms-mmi-btn.is-active:hover,
+html.dark .terragms-mmi-btn.is-active:hover {
+  background: #b91c1c;
+}
+
 @keyframes splash-load {
   0% {
     transform: translateX(-100%);

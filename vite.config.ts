@@ -56,7 +56,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
-          globIgnores: ['**/assets/aistudio/indonesia_archipelago*', '**/assets/aistudio/Screenshot_*'],
+          globIgnores: ['**/assets/aistudio/**', '!**/assets/aistudio/logo-bmkg*'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

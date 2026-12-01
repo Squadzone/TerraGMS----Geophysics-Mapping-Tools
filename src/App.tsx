@@ -825,6 +825,7 @@ export default function App() {
                     setSelectedEq(eq);
                     if (eq) setShowMobilePresets(false);
                   }}
+                  onToggleIsoseismal={() => setShowIsoseismal((v) => !v)}
                   onSelectMechanism={(m) => setSelectedMeca(m)}
                   onMapPickCoord={handleMapPickCoord}
                 />
@@ -875,21 +876,16 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Event / Focal Mechanism Inspector Floating Card */}
-                {(selectedEq || selectedMeca) && (
+                {/* Focal Mechanism Inspector Floating Card */}
+                {selectedMeca && selectedMecaSol && (
                   <div className="absolute top-15 left-3 z-[500] w-[290px] max-w-[calc(100%-24px)] rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-3.5 text-xs shadow-lg">
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-semibold text-[#111827] dark:text-[#E6EDF3] leading-snug">
-                        {selectedMeca
-                          ? `${selectedMeca.label} · Mw ${selectedMeca.mag.toFixed(1)}`
-                          : `M ${selectedEq!.mag.toFixed(1)} · ${selectedEq!.place}`}
+                        {`${selectedMeca.label} · Mw ${selectedMeca.mag.toFixed(1)}`}
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedEq(null);
-                          setSelectedMeca(null);
-                        }}
+                        onClick={() => setSelectedMeca(null)}
                         aria-label="Tutup inspektor"
                         className="p-1 rounded text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3]"
                       >
@@ -897,79 +893,30 @@ export default function App() {
                       </button>
                     </div>
 
-                    {selectedEq && (
-                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
-                        <div>
-                          {formatCoord(selectedEq.lat, 'lat')} · {formatCoord(selectedEq.lon, 'lon')}
-                        </div>
-                        <div>
-                          Kedalaman {selectedEq.depth} km ·{' '}
-                          {selectedEq.time.slice(0, 16).replace('T', ' ')} UTC
-                        </div>
-                        <div>
-                          M₀ {Math.pow(10, 1.5 * selectedEq.mag + 9.1).toExponential(1)} N·m · Eₛ{' '}
-                          {(() => {
-                            const kt = Math.pow(10, 1.5 * selectedEq.mag + 4.8) / 4.184e12;
-                            return kt >= 1000
-                              ? `${(kt / 1000).toFixed(1)} Mt`
-                              : `${kt.toFixed(1)} kt`;
-                          })()}
-                        </div>
-                        <div className="font-sans text-[11px] text-[#1E40AF] dark:text-blue-400">
-                          Sumber: {selectedEq.source}
-                          {selectedEq.status ? ` · Status ${selectedEq.status}` : ''}
-                          {selectedEq.fase ? ` · ${selectedEq.fase} fase` : ''}
-                        </div>
-                        {selectedEq.felt && (
-                          <div className="font-sans text-[11px] text-[#B91C1C] dark:text-red-400">
-                            Dirasakan: {selectedEq.felt}
-                          </div>
-                        )}
-                        {selectedEq.potential && (
-                          <div className="font-sans text-[11px] text-[#4B5563] dark:text-[#8B949E]">
-                            {selectedEq.potential}
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setShowIsoseismal((v) => !v)}
-                          className={`mt-1.5 min-h-[34px] px-3 rounded border font-sans font-semibold text-xs transition-colors ${
-                            showIsoseismal
-                              ? 'border-[#B91C1C] bg-[#B91C1C]/10 text-[#B91C1C] dark:text-red-400'
-                              : 'border-[#1E40AF]/50 text-[#1E40AF] dark:text-blue-400 hover:bg-[#1E40AF]/10'
-                          }`}
-                        >
-                          {showIsoseismal ? 'Radius MMI Guncangan: ON' : 'Tampilkan Radius MMI'}
-                        </button>
+                    <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
+                      <div className="font-sans font-medium text-[#1E40AF] dark:text-blue-400">
+                        {selectedMecaSol.regime}
                       </div>
-                    )}
-
-                    {selectedMeca && selectedMecaSol && (
-                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-[#4B5563] dark:text-[#8B949E]">
-                        <div className="font-sans font-medium text-[#1E40AF] dark:text-blue-400">
-                          {selectedMecaSol.regime}
-                        </div>
-                        <div>
-                          NP1: {selectedMecaSol.strike1}° / {selectedMecaSol.dip1}° /{' '}
-                          {selectedMecaSol.rake1}°
-                        </div>
-                        <div>
-                          NP2: {selectedMecaSol.strike2}° / {selectedMecaSol.dip2}° /{' '}
-                          {selectedMecaSol.rake2}°
-                        </div>
-                        <div>
-                          Kedalaman {selectedMeca.depth} km · Sumbu P({selectedMecaSol.pAxis.azimuth}°/
-                          {selectedMecaSol.pAxis.plunge}°)
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('meca')}
-                          className="mt-1.5 min-h-[36px] px-3 rounded border border-[#1E40AF]/50 text-[#1E40AF] dark:text-blue-400 font-sans font-semibold text-xs hover:bg-[#1E40AF]/10 transition-colors"
-                        >
-                          Edit di Focal Lab
-                        </button>
+                      <div>
+                        NP1: {selectedMecaSol.strike1}° / {selectedMecaSol.dip1}° /{' '}
+                        {selectedMecaSol.rake1}°
                       </div>
-                    )}
+                      <div>
+                        NP2: {selectedMecaSol.strike2}° / {selectedMecaSol.dip2}° /{' '}
+                        {selectedMecaSol.rake2}°
+                      </div>
+                      <div>
+                        Kedalaman {selectedMeca.depth} km · Sumbu P({selectedMecaSol.pAxis.azimuth}°/
+                        {selectedMecaSol.pAxis.plunge}°)
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('meca')}
+                        className="mt-1.5 min-h-[36px] px-3 rounded border border-[#1E40AF]/50 text-[#1E40AF] dark:text-blue-400 font-sans font-semibold text-xs hover:bg-[#1E40AF]/10 transition-colors"
+                      >
+                        Edit di Focal Lab
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

@@ -79,6 +79,7 @@ interface MapViewportProps {
   onResetRegion: () => void;
   onUpdateConfig: (patch: Partial<MapConfig>) => void;
   onSelectEarthquake: (eq: EarthquakeEvent | null) => void;
+  onToggleIsoseismal?: () => void;
   onSelectMechanism: (meca: FocalMechanism | null) => void;
   onMapPickCoord: (lon: number, lat: number) => void;
 }
@@ -497,19 +498,23 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function buildEarthquakePopupHtml(eq: EarthquakeEvent): string {
+function buildEarthquakePopupHtml(eq: EarthquakeEvent, isIsoseismalActive: boolean): string {
   const depthCol = getDepthColor(eq.depth);
   const timeUtc = eq.time ? eq.time.slice(0, 16).replace('T', ' ') : '-';
   const momentNm = Math.pow(10, 1.5 * eq.mag + 9.1).toExponential(1);
-  const statusTag = eq.status ? ` · ${escapeHtml(eq.status)}` : '';
+  const energyKt = (Math.pow(10, 1.5 * eq.mag + 4.8) / 4.184e12).toFixed(1);
+  const statusTag = eq.status ? ` · Status ${escapeHtml(eq.status)}` : '';
+  const phasesTag = eq.fase ? ` · ${escapeHtml(eq.fase)} fase` : '';
   const feltHtml = eq.felt
     ? `<div style="margin-top:4px;font-size:10.5px;color:#DC2626;font-weight:600;">Dirasakan: ${escapeHtml(eq.felt)}</div>`
     : '';
   const potHtml = eq.potential
     ? `<div style="margin-top:2px;font-size:10px;opacity:0.85;">${escapeHtml(eq.potential)}</div>`
     : '';
+  const activeClass = isIsoseismalActive ? ' is-active' : '';
+  const btnLabel = isIsoseismalActive ? 'Radius MMI Guncangan: ON' : 'Tampilkan Radius MMI';
 
-  return `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:195px;max-width:255px;line-height:1.38;">
+  return `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:210px;max-width:265px;line-height:1.4;">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
       <span style="display:inline-block;padding:1px 6px;border-radius:3px;background:${depthCol};color:#fff;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:11px;">M ${eq.mag.toFixed(1)}</span>
       <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;opacity:0.85;">Depth ${eq.depth.toFixed(1)} km</span>
@@ -517,12 +522,14 @@ function buildEarthquakePopupHtml(eq: EarthquakeEvent): string {
     <div style="font-weight:700;font-size:12px;margin-bottom:4px;">${escapeHtml(eq.place)}</div>
     <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;opacity:0.9;">
       ${formatCoord(eq.lat, 'lat')} · ${formatCoord(eq.lon, 'lon')}<br/>
-      ${escapeHtml(timeUtc)} UTC · M₀ ${momentNm} N·m
+      ${escapeHtml(timeUtc)} UTC<br/>
+      M₀ ${momentNm} N·m · Eₛ ${energyKt} kt
     </div>
     <div style="margin-top:4px;font-size:10px;color:#2563EB;font-weight:600;">
-      Sumber: ${escapeHtml(eq.source)}${statusTag}
+      Sumber: ${escapeHtml(eq.source)}${statusTag}${phasesTag}
     </div>
     ${feltHtml}${potHtml}
+    <button type="button" class="terragms-mmi-btn${activeClass}">${btnLabel}</button>
   </div>`;
 }
 
@@ -1524,6 +1531,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       onResetRegion,
       onUpdateConfig,
       onSelectEarthquake,
+      onToggleIsoseismal,
       onSelectMechanism,
       onMapPickCoord,
     },
@@ -1547,6 +1555,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
     const isoseismalGroupRef = useRef<L.LayerGroup | null>(null);
     const userGpsGroupRef = useRef<L.LayerGroup | null>(null);
     const eqMarkersRef = useRef<Map<string, L.CircleMarker>>(new Map());
+    const eqByIdRef = useRef<Map<string, EarthquakeEvent>>(new Map());
     const lastOpenedEqIdRef = useRef<string | null>(null);
     const [locatingGps, setLocatingGps] = useState(false);
 
@@ -1563,6 +1572,10 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
     onMapPickCoordRef.current = onMapPickCoord;
     const onSelectEqRef = useRef(onSelectEarthquake);
     onSelectEqRef.current = onSelectEarthquake;
+    const onToggleIsoseismalRef = useRef(onToggleIsoseismal);
+    onToggleIsoseismalRef.current = onToggleIsoseismal;
+    const showIsoseismalRef = useRef(showIsoseismal);
+    showIsoseismalRef.current = showIsoseismal;
     const onSelectMecaRef = useRef(onSelectMechanism);
     onSelectMecaRef.current = onSelectMechanism;
 
@@ -2042,14 +2055,31 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       });
     }, [ruler]);
 
-    // Seismicity Circles via fast Leaflet Canvas Renderer (hover tooltip + click popup)
+    // Seismicity Circles via fast Leaflet Canvas Renderer (fine-pointer hover tooltip + single clean click popup)
     useEffect(() => {
       const grp = seismicityGroupRef.current;
       const renderer = canvasRendererRef.current;
       if (!grp || !renderer) return;
       grp.clearLayers();
       eqMarkersRef.current.clear();
+      eqByIdRef.current.clear();
       if (!config.showSeismicity) return;
+
+      const supportsHover =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+
+      const bindPopupToggleHandler = (marker: L.CircleMarker) => {
+        const popupEl = marker.getPopup()?.getElement();
+        const btn = popupEl?.querySelector('.terragms-mmi-btn') as HTMLButtonElement | null;
+        if (btn) {
+          btn.onclick = (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onToggleIsoseismalRef.current?.();
+          };
+        }
+      };
 
       for (const eq of visibleEarthquakes) {
         const radius = Math.max(
@@ -2065,19 +2095,32 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           weight: 0.9,
         });
 
-        marker.bindTooltip(
-          `M ${eq.mag.toFixed(1)} · ${escapeHtml(eq.place)} (${eq.depth.toFixed(0)} km)`,
-          { direction: 'top', offset: [0, -radius] }
-        );
-        marker.bindPopup(buildEarthquakePopupHtml(eq), {
-          maxWidth: 270,
-          minWidth: 200,
+        if (supportsHover) {
+          marker.bindTooltip(
+            `M ${eq.mag.toFixed(1)} · ${escapeHtml(eq.place)} (${eq.depth.toFixed(0)} km)`,
+            { direction: 'top', offset: [0, -radius] }
+          );
+        }
+
+        marker.bindPopup(() => buildEarthquakePopupHtml(eq, showIsoseismalRef.current), {
+          maxWidth: 275,
+          minWidth: 215,
           autoPanPaddingTopLeft: L.point(16, 72),
           autoPanPaddingBottomRight: L.point(64, 52),
         });
 
+        marker.on('popupopen', () => {
+          grp.eachLayer((layer) => {
+            (layer as L.CircleMarker).closeTooltip?.();
+          });
+          bindPopupToggleHandler(marker);
+        });
+
         marker.on('click', (ev) => {
           L.DomEvent.stopPropagation(ev);
+          grp.eachLayer((layer) => {
+            (layer as L.CircleMarker).closeTooltip?.();
+          });
           if (interactionModeRef.current !== 'inspect') {
             onMapPickCoordRef.current(
               Number(eq.lon.toFixed(3)),
@@ -2088,15 +2131,18 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           lastOpenedEqIdRef.current = eq.id;
           onSelectEqRef.current(eq);
           onSelectMecaRef.current(null);
+          marker.setPopupContent(buildEarthquakePopupHtml(eq, showIsoseismalRef.current));
           marker.openPopup();
+          bindPopupToggleHandler(marker);
         });
 
         eqMarkersRef.current.set(eq.id, marker);
+        eqByIdRef.current.set(eq.id, eq);
         marker.addTo(grp);
       }
     }, [config.showSeismicity, config.eqScale, visibleEarthquakes]);
 
-    // Highlight selected earthquake & open popup seamlessly without rebuilding canvas
+    // Highlight selected earthquake, open popup seamlessly, and keep MMI button state synced
     useEffect(() => {
       eqMarkersRef.current.forEach((marker, id) => {
         const isSel = id === selectedEqId;
@@ -2107,16 +2153,30 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
         });
         if (isSel) {
           marker.bringToFront();
+          const eq = eqByIdRef.current.get(id);
+          if (eq) {
+            marker.setPopupContent(buildEarthquakePopupHtml(eq, showIsoseismal));
+          }
           if (lastOpenedEqIdRef.current !== id) {
             lastOpenedEqIdRef.current = id;
+            marker.closeTooltip();
             marker.openPopup();
+          }
+          const popupEl = marker.getPopup()?.getElement();
+          const btn = popupEl?.querySelector('.terragms-mmi-btn') as HTMLButtonElement | null;
+          if (btn) {
+            btn.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onToggleIsoseismalRef.current?.();
+            };
           }
         }
       });
       if (!selectedEqId) {
         lastOpenedEqIdRef.current = null;
       }
-    }, [selectedEqId, config.showSeismicity, visibleEarthquakes]);
+    }, [selectedEqId, showIsoseismal, config.showSeismicity, visibleEarthquakes]);
 
     // Field Survey Waypoints
     useEffect(() => {
