@@ -1,0 +1,8 @@
+{
+  "name": "TerraGMT — Geophysical Mapping Studio",
+  "description": "Mobile-first and desktop geophysical mapping studio for seismicity catalogs, focal mechanisms, hillshaded topography/bathymetry, and cross-sections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

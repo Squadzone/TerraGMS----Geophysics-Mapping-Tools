@@ -1,0 +1,147 @@
+name: Build Android Native APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (Node 24)
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Setup Android SDK (API 29-36 / Android 10-16)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 16 (API 36) SDK & build-tools
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install web dependencies & build production bundle
+        run: |
+          npm ci || npm install
+          npm run build
+
+      - name: Initialize Capacitor 8 Android project & generate native icon/splash
+        run: |
+          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest @capacitor/assets@latest @capacitor/splash-screen@latest
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0D100F' --splashBackgroundColor '#0D100F'
+          npx cap sync android
+
+      - name: Inject native Android Earthquake Foreground Service, BootReceiver & Plugin
+        run: |
+          PKG_DIR="android/app/src/main/java/id/terragmt/indonesia"
+          mkdir -p "$PKG_DIR"
+          cp android-native/EarthquakeMonitorService.java "$PKG_DIR/"
+          cp android-native/BootReceiver.java "$PKG_DIR/"
+          cp android-native/TerraGmtAlertPlugin.java "$PKG_DIR/"
+
+          cat << 'EOF' > "$PKG_DIR/MainActivity.java"
+          package id.terragmt.indonesia;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(TerraGmtAlertPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+      - name: Configure Android 10-16 SDK versions, permissions & background service
+        run: |
+          VARS_FILE="android/variables.gradle"
+          if [ -f "$VARS_FILE" ]; then
+            sed -i 's/minSdkVersion = .*/minSdkVersion = 29/' "$VARS_FILE"
+            sed -i 's/compileSdkVersion = .*/compileSdkVersion = 36/' "$VARS_FILE"
+            sed -i 's/targetSdkVersion = .*/targetSdkVersion = 36/' "$VARS_FILE"
+          fi
+
+          python3 - << 'PYEOF'
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.WAKE_LOCK",
+              "android.permission.VIBRATE",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+          ]
+
+          perm_block = ""
+          for p in perms:
+              if p not in xml:
+                  perm_block += f'    <uses-permission android:name="{p}" />\n'
+          if perm_block:
+              xml = xml.replace("<application", perm_block + "    <application", 1)
+
+          service_xml = '''
+        <service
+            android:name=".EarthquakeMonitorService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>'''
+
+          if "EarthquakeMonitorService" not in xml:
+              xml = xml.replace("</application>", service_xml, 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(xml)
+          PYEOF
+
+      - name: Build Debug APK with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TerraGMS-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

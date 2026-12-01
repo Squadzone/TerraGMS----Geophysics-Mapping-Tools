@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0B0E14"/>
+  <circle cx="256" cy="256" r="210" stroke="#1E293B" stroke-width="4" stroke-dasharray="10 10"/>
+  <circle cx="256" cy="256" r="176" stroke="#0891B2" stroke-width="3" opacity="0.45"/>
+  <circle cx="256" cy="256" r="144" stroke="#06B6D4" stroke-width="3.5" opacity="0.7"/>
+  <!-- Focal mechanism beachball (Reverse/Thrust 45 deg) -->
+  <circle cx="256" cy="256" r="108" fill="#F8FAFC" stroke="#06B6D4" stroke-width="6"/>
+  <path d="M 180 180 A 108 108 0 0 1 332 332 Q 256 290 180 180 Z" fill="#0F172A"/>
+  <path d="M 332 180 A 108 108 0 0 1 332 332 Q 290 256 332 180 Z" fill="#06B6D4" opacity="0.88"/>
+  <path d="M 180 180 Q 256 222 332 332 A 108 108 0 0 1 180 180 Z" fill="#06B6D4" opacity="0.88"/>
+  <circle cx="256" cy="256" r="108" stroke="#F8FAFC" stroke-width="4"/>
+  <!-- Crosshair ticks -->
+  <line x1="256" y1="36" x2="256" y2="76" stroke="#06B6D4" stroke-width="6" stroke-linecap="round"/>
+  <line x1="256" y1="436" x2="256" y2="476" stroke="#06B6D4" stroke-width="6" stroke-linecap="round"/>
+  <line x1="36" y1="256" x2="76" y2="256" stroke="#06B6D4" stroke-width="6" stroke-linecap="round"/>
+  <line x1="436" y1="256" x2="476" y2="256" stroke="#06B6D4" stroke-width="6" stroke-linecap="round"/>
+</svg>

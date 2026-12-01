@@ -1,0 +1,1529 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  Bell,
+  BellRing,
+  Compass,
+  Download,
+  FileDown,
+  Info,
+  Map as MapIcon,
+  Moon,
+  SlidersHorizontal,
+  Sun,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import appIconImg from './assets/images/terragmt_app_icon_1796131608349.jpg';
+import { CrossSectionPanel } from './components/CrossSectionPanel';
+import { EarthquakeAlertPanel } from './components/EarthquakeAlertPanel';
+import { FieldSurveyPanel } from './components/FieldSurveyPanel';
+import { FocalMechanismStudio } from './components/FocalMechanismStudio';
+import {
+  MapViewport,
+  type MapInteractionMode,
+  type MapViewportHandle,
+} from './components/MapViewport';
+import { ParameterPanel } from './components/ParameterPanel';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { SplashScreen } from './components/SplashScreen';
+import { REGION_PRESETS } from './data/presets';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import type {
+  AlertRuleConfig,
+  BmkgFeedType,
+  CrossSectionLine,
+  EarthquakeAlertItem,
+  EarthquakeEvent,
+  FieldWaypoint,
+  FocalMechanism,
+  MapConfig,
+  RegionPreset,
+  RulerMeasure,
+} from './types/geophysics';
+import { fetchBmkgLive } from './utils/bmkgClient';
+import { computeFocalSolution } from './utils/focalMechanism';
+import { formatCoord } from './utils/geodesy';
+import {
+  isNativeAndroidRuntime,
+  syncNativeAlertConfig,
+  triggerNativeNotification,
+} from './utils/nativeAlertBridge';
+import {
+  buildAlertItem,
+  DEFAULT_ALERT_CONFIG,
+  evaluateAlertMatch,
+  playSeismicAlertTone,
+  sendWebNotification,
+  triggerDeviceVibration,
+} from './utils/seismicAlertEngine';
+
+type WorkspaceTab = 'map' | 'params' | 'meca' | 'profile' | 'survey' | 'alerts';
+
+const DEFAULT_PRESET = REGION_PRESETS[0];
+const WAYPOINTS_STORAGE_KEY = 'terragmt_waypoints_v2';
+const ALERT_CONFIG_STORAGE_KEY = 'terragmt_alert_config_v1';
+const ALERT_HISTORY_STORAGE_KEY = 'terragmt_alert_history_v2';
+
+function loadSavedWaypoints(): FieldWaypoint[] {
+  try {
+    localStorage.removeItem('terragmt_waypoints_v1');
+    const raw = localStorage.getItem(WAYPOINTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadSavedAlertConfig(): AlertRuleConfig {
+  try {
+    const raw = localStorage.getItem(ALERT_CONFIG_STORAGE_KEY);
+    if (!raw) return DEFAULT_ALERT_CONFIG;
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_ALERT_CONFIG, ...parsed };
+  } catch {
+    return DEFAULT_ALERT_CONFIG;
+  }
+}
+
+function loadSavedAlerts(): EarthquakeAlertItem[] {
+  try {
+    localStorage.removeItem('terragmt_alert_history_v1');
+    const raw = localStorage.getItem(ALERT_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 80) : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function App() {
+  const mapRef = useRef<MapViewportHandle | null>(null);
+  const isOnline = useOnlineStatus();
+
+  const [isDarkTheme, setIsDarkTheme] = useState(true);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
+  const [showParamDrawer, setShowParamDrawer] = useState(false);
+  const [showMobilePresets, setShowMobilePresets] = useState(false);
+  const [showBottomDock, setShowBottomDock] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
+  const [mobileSurveySubTab, setMobileSurveySubTab] = useState<'field' | 'profile'>('field');
+  const [desktopBottomTab, setDesktopBottomTab] = useState<
+    'profile' | 'survey' | 'catalog' | 'none'
+  >('none');
+
+  const [config, setConfig] = useState<MapConfig>({
+    title: DEFAULT_PRESET.name,
+    presetId: DEFAULT_PRESET.id,
+    basemap: 'esri-satellite',
+    region: { ...DEFAULT_PRESET.region },
+    projection: DEFAULT_PRESET.projection,
+    frameStyle: 'fancy',
+    cpt: 'etopo1',
+    showTopography: false,
+    hillshade: false,
+    sunAzimuth: 315,
+    sunAltitude: 45,
+    exaggeration: 1.5,
+    showContours: false,
+    showCoastlines: false,
+    showBorders: false,
+    showPlateBoundaries: false,
+    showGrid: false,
+    showColorbar: false,
+    showScaleBar: false,
+    showSeismicity: false,
+    showFocalMechanisms: false,
+    showWaypoints: false,
+    minMag: 3.0,
+    maxDepth: 650,
+    eqScale: 1.0,
+    paperDark: true,
+  });
+
+  const [earthquakes, setEarthquakes] = useState<EarthquakeEvent[]>([]);
+  const [mechanisms, setMechanisms] = useState<FocalMechanism[]>([]);
+  const [crossSection, setCrossSection] = useState<CrossSectionLine>({
+    enabled: false,
+    ...DEFAULT_PRESET.crossSection,
+  });
+
+  const [waypoints, setWaypoints] = useState<FieldWaypoint[]>(loadSavedWaypoints);
+  const [ruler, setRuler] = useState<RulerMeasure>({
+    enabled: false,
+    lon1: 105.5,
+    lat1: -6.5,
+    lon2: 110.4,
+    lat2: -7.8,
+  });
+
+  const [bmkgFeed, setBmkgFeed] = useState<BmkgFeedType>('ql');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+
+  const [selectedEq, setSelectedEq] = useState<EarthquakeEvent | null>(null);
+  const [showIsoseismal, setShowIsoseismal] = useState(false);
+  const [selectedMeca, setSelectedMeca] = useState<FocalMechanism | null>(null);
+  const [interactionMode, setInteractionMode] = useState<MapInteractionMode>('inspect');
+  const [pendingMecaDraft, setPendingMecaDraft] = useState<Omit<
+    FocalMechanism,
+    'id' | 'lon' | 'lat'
+  > | null>(null);
+  const [pendingWaypointDraft, setPendingWaypointDraft] = useState<Omit<
+    FieldWaypoint,
+    'id' | 'lon' | 'lat' | 'time'
+  > | null>(null);
+
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isFetchingBmkg, setIsFetchingBmkg] = useState(false);
+  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [bmkgStatus, setBmkgStatus] = useState<{
+    type: 'idle' | 'ok' | 'error';
+    message: string;
+  }>({ type: 'idle', message: '' });
+
+  // Real-time earthquake alert state (region & GPS radius monitoring)
+  const [alertConfig, setAlertConfig] = useState<AlertRuleConfig>(loadSavedAlertConfig);
+  const [alerts, setAlerts] = useState<EarthquakeAlertItem[]>(loadSavedAlerts);
+  const [isCheckingAlert, setIsCheckingAlert] = useState(false);
+  const [lastAlertCheckAt, setLastAlertCheckAt] = useState<string | null>(null);
+  const [liveBannerAlert, setLiveBannerAlert] = useState<EarthquakeAlertItem | null>(null);
+  const seenAlertEventIdsRef = useRef<Set<string>>(new Set());
+  const alertBaselineInitializedRef = useRef(false);
+  const alertsRef = useRef<EarthquakeAlertItem[]>(alerts);
+  alertsRef.current = alerts;
+  const regionRef = useRef(config.region);
+  regionRef.current = config.region;
+
+  useEffect(() => {
+    if (waypoints.length > 0) {
+      setConfig((prev) => (prev.showWaypoints ? prev : { ...prev, showWaypoints: true }));
+    }
+    // Only check saved waypoints on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WAYPOINTS_STORAGE_KEY, JSON.stringify(waypoints));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [waypoints]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ALERT_CONFIG_STORAGE_KEY, JSON.stringify(alertConfig));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [alertConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ALERT_HISTORY_STORAGE_KEY, JSON.stringify(alerts.slice(0, 80)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [alerts]);
+
+  // Sync alert rules to Android Native ForegroundService (when running inside Android APK)
+  useEffect(() => {
+    syncNativeAlertConfig(alertConfig, config.region);
+  }, [alertConfig, config.region]);
+
+  const toggleAppTheme = () => {
+    const next = !isDarkTheme;
+    setIsDarkTheme(next);
+    document.documentElement.classList.toggle('dark', next);
+    setConfig((prev) => ({
+      ...prev,
+      paperDark: next,
+    }));
+  };
+
+  const updateConfig = useCallback((patch: Partial<MapConfig>) => {
+    setConfig((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const updateAlertConfig = useCallback((patch: Partial<AlertRuleConfig>) => {
+    setAlertConfig((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const dispatchSeismicNotification = useCallback(
+    async (item: EarthquakeAlertItem, rule: AlertRuleConfig) => {
+      if (rule.soundEnabled) {
+        playSeismicAlertTone(item.event.mag);
+      }
+      if (rule.vibrateEnabled) {
+        triggerDeviceVibration(item.event.mag);
+      }
+      if (rule.systemNotifEnabled) {
+        const title = `Gempa M ${item.event.mag.toFixed(1)} · ${item.event.place}`;
+        const distText = item.distanceKm !== undefined ? `${item.distanceKm.toFixed(0)} km` : '—';
+        const azText = item.backAzimuthDeg !== undefined ? `Az ${item.backAzimuthDeg}°` : '';
+        const mmiText = item.mmiEstimate !== undefined ? `MMI ~${item.mmiEstimate}` : '';
+        const body = `Kedalaman ${item.event.depth.toFixed(0)} km · Jarak ${distText}${
+          azText ? ` (${azText})` : ''
+        }${mmiText ? ` · ${mmiText}` : ''}`;
+        if (isNativeAndroidRuntime()) {
+          await triggerNativeNotification(title, body);
+        } else {
+          sendWebNotification(title, body, item.id);
+        }
+      }
+      setLiveBannerAlert(item);
+    },
+    []
+  );
+
+  const checkBmkgForAlerts = useCallback(
+    async (isManualCheck = false) => {
+      setIsCheckingAlert(true);
+      try {
+        // Fetch Indonesia-wide live feed first so GPS radius outside viewport is also caught
+        const indonesiaBounds = REGION_PRESETS[0].region;
+        const events = await fetchBmkgLive(
+          indonesiaBounds,
+          alertConfig.feed,
+          false,
+          Math.max(650, alertConfig.maxDepth)
+        );
+        setLastAlertCheckAt(new Date().toISOString());
+
+        if (events.length === 0) return;
+
+        // Keep live map catalog fresh too
+        setEarthquakes((prev) => {
+          const mapById = new Map<string, EarthquakeEvent>();
+          events.forEach((ev) => mapById.set(ev.id, ev));
+          prev.forEach((ev) => {
+            if (!mapById.has(ev.id)) mapById.set(ev.id, ev);
+          });
+          return Array.from(mapById.values()).slice(0, 300);
+        });
+
+        // First baseline pass prevents spamming historical events on initial startup
+        if (!alertBaselineInitializedRef.current && !isManualCheck) {
+          events.forEach((ev) => seenAlertEventIdsRef.current.add(ev.id));
+          alertBaselineInitializedRef.current = true;
+          return;
+        }
+        alertBaselineInitializedRef.current = true;
+
+        const newlyMatched: EarthquakeAlertItem[] = [];
+        for (const ev of events) {
+          const alreadySeen = seenAlertEventIdsRef.current.has(ev.id);
+          seenAlertEventIdsRef.current.add(ev.id);
+
+          // On automatic polling only alert unseen events; on manual check check top 5 recent too
+          if (alreadySeen && !isManualCheck) continue;
+
+          const evaluation = evaluateAlertMatch(ev, alertConfig, regionRef.current);
+          if (evaluation.matched && evaluation.matchedBy) {
+            const existsInLog = alertsRef.current.some((a) => a.event.id === ev.id);
+            if (!existsInLog) {
+              newlyMatched.push(
+                buildAlertItem(ev, alertConfig, evaluation.matchedBy, {
+                  distanceKm: evaluation.distanceKm,
+                  backAzimuthDeg: evaluation.backAzimuthDeg,
+                  pgaGal: evaluation.pgaGal,
+                  mmiEstimate: evaluation.mmiEstimate,
+                })
+              );
+            }
+          }
+          if (isManualCheck && newlyMatched.length >= 3) break;
+        }
+
+        if (newlyMatched.length > 0) {
+          setAlerts((prev) => [...newlyMatched, ...prev].slice(0, 80));
+          await dispatchSeismicNotification(newlyMatched[0], alertConfig);
+        }
+      } catch {
+        // Silent retry on next interval
+      } finally {
+        setIsCheckingAlert(false);
+      }
+    },
+    [alertConfig, dispatchSeismicNotification]
+  );
+
+  const handleSimulateAlert = useCallback(async () => {
+    const sampleEq =
+      earthquakes.find((e) => e.mag >= alertConfig.minMag) ||
+      earthquakes[0] || {
+        id: `sim-${Date.now()}`,
+        lon: alertConfig.userLon + 0.45,
+        lat: alertConfig.userLat - 0.35,
+        depth: 18,
+        mag: Math.max(5.2, alertConfig.minMag),
+        time: new Date().toISOString(),
+        place: 'Simulasi Zona Subduksi Aktif',
+        source: 'BMKG-QL' as const,
+      };
+
+    const evalRes = evaluateAlertMatch(sampleEq, alertConfig, config.region);
+    const simItem = buildAlertItem(
+      { ...sampleEq, id: `sim-${Date.now()}`, time: new Date().toISOString() },
+      alertConfig,
+      evalRes.matchedBy || alertConfig.targetMode,
+      {
+        distanceKm: evalRes.distanceKm,
+        backAzimuthDeg: evalRes.backAzimuthDeg,
+        pgaGal: evalRes.pgaGal,
+        mmiEstimate: evalRes.mmiEstimate,
+      }
+    );
+    setAlerts((prev) => [simItem, ...prev].slice(0, 80));
+    await dispatchSeismicNotification(simItem, alertConfig);
+  }, [alertConfig, config.region, dispatchSeismicNotification, earthquakes]);
+
+  const fetchBmkgForRegion = useCallback(
+    async (
+      region: MapConfig['region'],
+      feed: BmkgFeedType,
+      verified: boolean,
+      maxDepth: number
+    ) => {
+      setIsFetchingBmkg(true);
+      setBmkgStatus({ type: 'idle', message: '' });
+      try {
+        const events = await fetchBmkgLive(region, feed, verified, maxDepth);
+        if (events.length === 0) {
+          setBmkgStatus({ type: 'ok', message: '0 event BMKG di wilayah ini' });
+        } else {
+          setEarthquakes(events);
+          setBmkgStatus({ type: 'ok', message: `${events.length} event BMKG live` });
+          if (!alertBaselineInitializedRef.current) {
+            events.forEach((ev) => seenAlertEventIdsRef.current.add(ev.id));
+            alertBaselineInitializedRef.current = true;
+          }
+        }
+      } catch (err) {
+        setBmkgStatus({
+          type: 'error',
+          message: err instanceof Error ? err.message : 'Gagal mengambil data BMKG',
+        });
+      } finally {
+        setIsFetchingBmkg(false);
+        setIsInitialLoading(false);
+      }
+    },
+    []
+  );
+
+  // Auto-load live BMKG Indonesia seismicity on initial startup
+  useEffect(() => {
+    fetchBmkgForRegion(DEFAULT_PRESET.region, 'ql', false, 650);
+  }, [fetchBmkgForRegion]);
+
+  // Background web polling interval while foreground tab is active
+  useEffect(() => {
+    if (!alertConfig.enabled) return;
+    const intervalMs = Math.max(15, alertConfig.pollIntervalSec) * 1000;
+    const timer = setInterval(() => {
+      checkBmkgForAlerts(false);
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [alertConfig.enabled, alertConfig.pollIntervalSec, checkBmkgForAlerts]);
+
+  const handleSelectPreset = useCallback(
+    (preset: RegionPreset) => {
+      setConfig((prev) => ({
+        ...prev,
+        title: preset.name,
+        presetId: preset.id,
+        region: { ...preset.region },
+        projection: preset.projection,
+      }));
+      setCrossSection((prev) => ({
+        ...prev,
+        ...preset.crossSection,
+      }));
+      setSelectedEq(null);
+      setSelectedMeca(null);
+      fetchBmkgForRegion(preset.region, bmkgFeed, verifiedOnly, config.maxDepth);
+    },
+    [bmkgFeed, verifiedOnly, config.maxDepth, fetchBmkgForRegion]
+  );
+
+  const handleRegionChange = useCallback(
+    (west: number, east: number, south: number, north: number) => {
+      setConfig((prev) => ({
+        ...prev,
+        region: { west, east, south, north },
+      }));
+    },
+    []
+  );
+
+  const handleResetRegion = useCallback(() => {
+    const preset = REGION_PRESETS.find((p) => p.id === config.presetId) || DEFAULT_PRESET;
+    setConfig((prev) => ({
+      ...prev,
+      region: { ...preset.region },
+    }));
+  }, [config.presetId]);
+
+  const handleFetchBmkg = (feedOverride?: BmkgFeedType) => {
+    setConfig((prev) => ({ ...prev, showSeismicity: true }));
+    fetchBmkgForRegion(
+      config.region,
+      feedOverride ?? bmkgFeed,
+      verifiedOnly,
+      config.maxDepth
+    );
+  };
+
+  const handleImportCsv = (rawCsv: string): number => {
+    const lines = rawCsv.split(/\r?\n/);
+    const imported: EarthquakeEvent[] = [];
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return;
+      const parts = trimmed.split(/[,\t;\s]+/);
+      if (parts.length < 4) return;
+      const lon = Number(parts[0]);
+      const lat = Number(parts[1]);
+      const depth = Number(parts[2]);
+      const mag = Number(parts[3]);
+      const place = parts.slice(4).join(' ') || `Event Survei #${idx + 1}`;
+      if ([lon, lat, depth, mag].some((n) => Number.isNaN(n))) return;
+      imported.push({
+        id: `csv-${Date.now()}-${idx}`,
+        lon,
+        lat,
+        depth: Math.max(0, depth),
+        mag,
+        time: new Date().toISOString(),
+        place,
+        source: 'Custom',
+      });
+    });
+
+    if (imported.length > 0) {
+      setEarthquakes((prev) => [...imported, ...prev]);
+      setConfig((prev) => ({ ...prev, showSeismicity: true }));
+    }
+    return imported.length;
+  };
+
+  const handleExportPng = async () => {
+    if (isExportingPng) return;
+    setIsExportingPng(true);
+    try {
+      await mapRef.current?.exportPng();
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
+  const handleExportSvg = async () => {
+    if (isExportingPng) return;
+    setIsExportingPng(true);
+    try {
+      await mapRef.current?.exportSvg();
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
+  const handleMapPickCoord = (lon: number, lat: number) => {
+    if (interactionMode === 'pick-transect-a') {
+      setCrossSection((prev) => ({ ...prev, enabled: true, lon1: lon, lat1: lat }));
+      setInteractionMode('pick-transect-b');
+      return;
+    }
+    if (interactionMode === 'pick-transect-b') {
+      setCrossSection((prev) => ({ ...prev, enabled: true, lon2: lon, lat2: lat }));
+      setInteractionMode('inspect');
+      return;
+    }
+    if (interactionMode === 'place-meca' && pendingMecaDraft) {
+      const created: FocalMechanism = {
+        ...pendingMecaDraft,
+        id: `meca-${Date.now()}`,
+        lon,
+        lat,
+      };
+      setMechanisms((prev) => [...prev, created]);
+      setSelectedMeca(created);
+      setConfig((prev) => ({ ...prev, showFocalMechanisms: true }));
+      setPendingMecaDraft(null);
+      setInteractionMode('inspect');
+      return;
+    }
+    if (interactionMode === 'pick-waypoint' && pendingWaypointDraft) {
+      const created: FieldWaypoint = {
+        ...pendingWaypointDraft,
+        id: `wp-${Date.now()}`,
+        lon,
+        lat,
+        time: new Date().toISOString(),
+      };
+      setWaypoints((prev) => [created, ...prev]);
+      setConfig((prev) => ({ ...prev, showWaypoints: true }));
+      setPendingWaypointDraft(null);
+      setInteractionMode('inspect');
+      return;
+    }
+    if (interactionMode === 'pick-ruler-1') {
+      setRuler((prev) => ({ ...prev, enabled: true, lon1: lon, lat1: lat }));
+      setInteractionMode('pick-ruler-2');
+      return;
+    }
+    if (interactionMode === 'pick-ruler-2') {
+      setRuler((prev) => ({ ...prev, enabled: true, lon2: lon, lat2: lat }));
+      setInteractionMode('inspect');
+    }
+  };
+
+  const visibleEarthquakes = useMemo(
+    () =>
+      earthquakes
+        .filter((e) => e.mag >= config.minMag && e.depth <= config.maxDepth)
+        .sort((a, b) => b.mag - a.mag),
+    [earthquakes, config.minMag, config.maxDepth]
+  );
+
+  const regionCenter = useMemo(
+    () => ({
+      lon: (config.region.west + config.region.east) / 2,
+      lat: (config.region.south + config.region.north) / 2,
+    }),
+    [config.region]
+  );
+
+  const selectedMecaSol = useMemo(
+    () =>
+      selectedMeca
+        ? computeFocalSolution(selectedMeca.strike, selectedMeca.dip, selectedMeca.rake)
+        : null,
+    [selectedMeca]
+  );
+
+  const unreadAlertsCount = useMemo(
+    () => alerts.reduce((acc, item) => acc + (item.read ? 0 : 1), 0),
+    [alerts]
+  );
+
+  return (
+    <div className="h-screen h-[100dvh] flex flex-col bg-[#F3F1EC] dark:bg-[#0D100F] text-stone-900 dark:text-stone-100 overflow-hidden">
+      <SplashScreen isLoading={isInitialLoading} />
+      {/* Top Navigation Bar — Observatory Basalt / Mineral Topo Paper (Android 10-16 Edge-to-Edge safe) */}
+      <header className="pt-safe shrink-0 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] z-30">
+        <div className="min-h-12 lg:min-h-13 px-4 lg:px-6 flex items-center justify-between gap-4 lg:gap-6">
+        {/* Zone 1: Single-line Brand Wordmark */}
+        <a
+          href="/"
+          className="font-display text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0"
+        >
+          TerraGMS
+          <span className="hidden md:inline font-medium text-sm text-stone-500 dark:text-stone-400">
+            {' '}
+            — Geophysical Mapping Studio
+          </span>
+        </a>
+
+        {/* Zone 2: Desktop Single-Line Navigation Links */}
+        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
+          {(
+            [
+              { id: 'map', label: 'Peta' },
+              { id: 'meca', label: 'Focal Lab' },
+              { id: 'profile', label: 'Penampang' },
+              { id: 'survey', label: 'Survei' },
+              { id: 'alerts', label: 'Peringatan' },
+            ] as const
+          ).map((item) => {
+            const active = activeTab === item.id;
+            const isAlertTab = item.id === 'alerts';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (isAlertTab && unreadAlertsCount > 0) {
+                    setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+                  }
+                }}
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                  active
+                    ? isAlertTab
+                      ? 'border-amber-600 text-stone-900 dark:text-stone-100'
+                      : 'border-teal-700 dark:border-teal-400 text-stone-900 dark:text-stone-100'
+                    : 'border-transparent text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                }`}
+              >
+                <span>{item.label}</span>
+                {isAlertTab && alertConfig.enabled && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"
+                    title="Monitor aktif"
+                  />
+                )}
+                {isAlertTab && unreadAlertsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white font-mono text-[10px] leading-none">
+                    {unreadAlertsCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Primary Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="lg:hidden">
+            <PWAInstallButton />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAbout(true)}
+            aria-label="Tentang aplikasi"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] px-2.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400 transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+          >
+            <Info className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            <span className="hidden sm:inline">About</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPng}
+            disabled={isExportingPng}
+            className="inline-flex items-center gap-1.5 rounded-md bg-teal-700 hover:bg-teal-600 disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isExportingPng ? 'Mengekspor…' : 'Ekspor PNG'}</span>
+          </button>
+        </div>
+        </div>
+      </header>
+
+      {/* Main Split Workspace */}
+      <div className="flex-1 flex min-h-0 overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+        {/* Desktop Left Parameter Column (Starts OFF until user toggles Parameter) */}
+        {showParamDrawer && (
+          <aside className="hidden lg:flex lg:flex-col w-[350px] shrink-0 border-r border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] overflow-y-auto">
+            <div className="px-4 py-2.5 border-b border-[#D3CFC3] dark:border-[#27312D] flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                Kontrol Peta &amp; BMKG
+              </span>
+              <div className="flex items-center gap-1.5">
+                <PWAInstallButton />
+                <button
+                  type="button"
+                  onClick={handleExportSvg}
+                  disabled={isExportingPng}
+                  title="Ekspor SVG"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-xs font-medium text-stone-600 dark:text-stone-300 hover:border-teal-700 dark:hover:border-teal-400 disabled:opacity-50 whitespace-nowrap"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>SVG</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAppTheme}
+                  aria-label="Ubah tema warna"
+                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300 hover:border-teal-700 dark:hover:border-teal-400"
+                >
+                  {isDarkTheme ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowParamDrawer(false)}
+                  aria-label="Tutup menu parameter"
+                  className="w-8 h-8 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <ParameterPanel
+              config={config}
+              bmkgFeed={bmkgFeed}
+              verifiedOnly={verifiedOnly}
+              isFetchingBmkg={isFetchingBmkg}
+              bmkgStatus={bmkgStatus}
+              eventCount={earthquakes.length}
+              visibleCount={visibleEarthquakes.length}
+              onUpdateConfig={updateConfig}
+              onSelectPreset={handleSelectPreset}
+              onChangeBmkgFeed={setBmkgFeed}
+              onChangeVerifiedOnly={setVerifiedOnly}
+              onFetchBmkg={handleFetchBmkg}
+              onImportCsv={handleImportCsv}
+            />
+          </aside>
+        )}
+
+        {/* Primary Viewport Stage */}
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          {/* Mobile Quick Preset & Theme Ribbon (Starts OFF until user activates Preset) */}
+          {activeTab === 'map' && showMobilePresets && (
+            <div className="lg:hidden flex items-center gap-1.5 px-3 py-2 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] overflow-x-auto shrink-0">
+              <button
+                type="button"
+                onClick={toggleAppTheme}
+                aria-label="Ubah tema"
+                className="w-9 h-9 flex items-center justify-center rounded-md border border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300 shrink-0"
+              >
+                {isDarkTheme ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              {REGION_PRESETS.slice(0, 6).map((p) => {
+                const active = config.presetId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(p)}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-md border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
+                        : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Active Workspace Content */}
+          {activeTab === 'map' && (
+            <div className="flex-1 flex flex-col min-h-0 relative">
+              <div className="flex-1 relative min-h-[260px] w-full">
+                <MapViewport
+                  ref={mapRef}
+                  config={config}
+                  earthquakes={earthquakes}
+                  mechanisms={mechanisms}
+                  crossSection={crossSection}
+                  waypoints={waypoints}
+                  ruler={ruler}
+                  interactionMode={interactionMode}
+                  selectedEqId={selectedEq?.id || null}
+                  selectedEq={selectedEq}
+                  showIsoseismal={showIsoseismal}
+                  selectedMecaId={selectedMeca?.id || null}
+                  onRegionChange={handleRegionChange}
+                  onResetRegion={handleResetRegion}
+                  onUpdateConfig={updateConfig}
+                  onSelectEarthquake={(eq) => setSelectedEq(eq)}
+                  onSelectMechanism={(m) => setSelectedMeca(m)}
+                  onMapPickCoord={handleMapPickCoord}
+                />
+
+                {/* Top-Left Floating Menu Triggers (All Menus Start OFF on Launch) */}
+                <div className="absolute top-3 left-3 z-[500] flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowParamDrawer((v) => !v)}
+                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                      showParamDrawer
+                        ? 'border-teal-700 bg-teal-700 text-white'
+                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Parameter</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBottomDock((v) => {
+                        const next = !v;
+                        if (next && desktopBottomTab === 'none') setDesktopBottomTab('profile');
+                        return next;
+                      });
+                    }}
+                    className={`hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                      showBottomDock
+                        ? 'border-teal-700 bg-teal-700 text-white'
+                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200 hover:border-teal-700 dark:hover:border-teal-400'
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Panel Data</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMobilePresets((v) => !v)}
+                    className={`lg:hidden inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border backdrop-blur-md text-xs font-semibold shadow-sm transition-colors ${
+                      showMobilePresets
+                        ? 'border-teal-700 bg-teal-700 text-white'
+                        : 'border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/92 dark:bg-[#151A18]/92 text-stone-700 dark:text-stone-200'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Preset</span>
+                  </button>
+                </div>
+
+                {/* Event / Focal Mechanism Inspector Floating Card */}
+                {(selectedEq || selectedMeca) && (
+                  <div className="absolute top-15 left-3 z-[500] w-[290px] max-w-[calc(100%-24px)] rounded-lg border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md p-3.5 text-xs shadow-lg">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-semibold text-stone-900 dark:text-stone-100 leading-snug">
+                        {selectedMeca
+                          ? `${selectedMeca.label} · Mw ${selectedMeca.mag.toFixed(1)}`
+                          : `M ${selectedEq!.mag.toFixed(1)} · ${selectedEq!.place}`}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedEq(null);
+                          setSelectedMeca(null);
+                        }}
+                        aria-label="Tutup inspektor"
+                        className="p-1 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {selectedEq && (
+                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-300">
+                        <div>
+                          {formatCoord(selectedEq.lat, 'lat')} · {formatCoord(selectedEq.lon, 'lon')}
+                        </div>
+                        <div>
+                          Kedalaman {selectedEq.depth} km ·{' '}
+                          {selectedEq.time.slice(0, 16).replace('T', ' ')} UTC
+                        </div>
+                        <div>
+                          M₀ {Math.pow(10, 1.5 * selectedEq.mag + 9.1).toExponential(1)} N·m · Eₛ{' '}
+                          {(() => {
+                            const kt = Math.pow(10, 1.5 * selectedEq.mag + 4.8) / 4.184e12;
+                            return kt >= 1000
+                              ? `${(kt / 1000).toFixed(1)} Mt`
+                              : `${kt.toFixed(1)} kt`;
+                          })()}
+                        </div>
+                        <div className="font-sans text-[11px] text-teal-700 dark:text-teal-400">
+                          Sumber: {selectedEq.source}
+                          {selectedEq.status ? ` · Status ${selectedEq.status}` : ''}
+                          {selectedEq.fase ? ` · ${selectedEq.fase} fase` : ''}
+                        </div>
+                        {selectedEq.felt && (
+                          <div className="font-sans text-[11px] text-amber-600 dark:text-amber-400">
+                            Dirasakan: {selectedEq.felt}
+                          </div>
+                        )}
+                        {selectedEq.potential && (
+                          <div className="font-sans text-[11px] text-stone-500 dark:text-stone-400">
+                            {selectedEq.potential}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowIsoseismal((v) => !v)}
+                          className={`mt-1.5 min-h-[34px] px-3 rounded-md border font-sans font-semibold text-xs transition-colors ${
+                            showIsoseismal
+                              ? 'border-amber-600 bg-amber-600/15 text-amber-700 dark:text-amber-300'
+                              : 'border-teal-700/50 text-teal-700 dark:text-teal-400 hover:bg-teal-700/10'
+                          }`}
+                        >
+                          {showIsoseismal ? 'Radius MMI Guncangan: ON' : 'Tampilkan Radius MMI'}
+                        </button>
+                      </div>
+                    )}
+
+                    {selectedMeca && selectedMecaSol && (
+                      <div className="mt-2 flex flex-col gap-1 font-mono tabular-nums text-[11px] text-stone-600 dark:text-stone-300">
+                        <div className="font-sans font-medium text-teal-700 dark:text-teal-400">
+                          {selectedMecaSol.regime}
+                        </div>
+                        <div>
+                          NP1: {selectedMecaSol.strike1}° / {selectedMecaSol.dip1}° /{' '}
+                          {selectedMecaSol.rake1}°
+                        </div>
+                        <div>
+                          NP2: {selectedMecaSol.strike2}° / {selectedMecaSol.dip2}° /{' '}
+                          {selectedMecaSol.rake2}°
+                        </div>
+                        <div>
+                          Kedalaman {selectedMeca.depth} km · Sumbu P({selectedMecaSol.pAxis.azimuth}°/
+                          {selectedMecaSol.pAxis.plunge}°)
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('meca')}
+                          className="mt-1.5 min-h-[36px] px-3 rounded-md border border-teal-700/50 text-teal-700 dark:text-teal-400 font-sans font-semibold text-xs hover:bg-teal-700/10 transition-colors"
+                        >
+                          Edit di Focal Lab
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Bottom Docked Tray: Cross-Section, Field Survey & BMKG Catalog (Starts OFF) */}
+              {showBottomDock && (
+                <div className="hidden lg:flex lg:flex-col border-t border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] shrink-0">
+                  <div className="flex items-center justify-between px-4 py-1.5 border-b border-[#D3CFC3] dark:border-[#27312D]">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDesktopBottomTab((t) => (t === 'profile' ? 'none' : 'profile'))
+                        }
+                        className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
+                          desktopBottomTab === 'profile'
+                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
+                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                        }`}
+                      >
+                        Penampang A–A&apos;
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDesktopBottomTab((t) => (t === 'survey' ? 'none' : 'survey'))
+                        }
+                        className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
+                          desktopBottomTab === 'survey'
+                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
+                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                        }`}
+                      >
+                        Survei &amp; Analisis ({waypoints.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDesktopBottomTab((t) => (t === 'catalog' ? 'none' : 'catalog'))
+                        }
+                        className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
+                          desktopBottomTab === 'catalog'
+                            ? 'bg-teal-700/15 text-teal-700 dark:text-teal-300'
+                            : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                        }`}
+                      >
+                        Katalog BMKG ({visibleEarthquakes.length})
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDesktopBottomTab('none');
+                        setShowBottomDock(false);
+                      }}
+                      className="text-xs text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  {desktopBottomTab === 'profile' && (
+                    <div className="max-h-[260px] overflow-y-auto">
+                      <CrossSectionPanel
+                        crossSection={crossSection}
+                        earthquakes={earthquakes}
+                        maxDepth={config.maxDepth}
+                        minMag={config.minMag}
+                        selectedEqId={selectedEq?.id || null}
+                        onChange={setCrossSection}
+                        onPickEndpoint={(end) =>
+                          setInteractionMode(end === 'A' ? 'pick-transect-a' : 'pick-transect-b')
+                        }
+                        onSelectEarthquake={(eq) => setSelectedEq(eq)}
+                      />
+                    </div>
+                  )}
+
+                  {desktopBottomTab === 'survey' && (
+                    <div className="max-h-[300px] overflow-y-auto">
+                      <FieldSurveyPanel
+                        waypoints={waypoints}
+                        ruler={ruler}
+                        earthquakes={earthquakes}
+                        selectedEq={selectedEq}
+                        minMag={config.minMag}
+                        maxDepth={config.maxDepth}
+                        defaultCenter={regionCenter}
+                        onAddWaypoint={(wp) => {
+                          setWaypoints((prev) => [wp, ...prev]);
+                          setConfig((prev) => ({ ...prev, showWaypoints: true }));
+                        }}
+                        onDeleteWaypoint={(id) =>
+                          setWaypoints((prev) => prev.filter((x) => x.id !== id))
+                        }
+                        onRequestMapPickWaypoint={(draft) => {
+                          setPendingWaypointDraft(draft);
+                          setInteractionMode('pick-waypoint');
+                        }}
+                        onChangeRuler={setRuler}
+                        onRequestPickRuler={(point) =>
+                          setInteractionMode(point === 1 ? 'pick-ruler-1' : 'pick-ruler-2')
+                        }
+                        onFocusCoord={(lon, lat) => {
+                          mapRef.current?.focusLocation(lon, lat, 10);
+                        }}
+                        onFocusFault={(lon, lat) => {
+                          setConfig((prev) => ({ ...prev, showPlateBoundaries: true }));
+                          mapRef.current?.focusLocation(lon, lat, 9);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {desktopBottomTab === 'catalog' && (
+                    <div className="max-h-[240px] overflow-y-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="sticky top-0 bg-[#F3F1EC] dark:bg-[#0D100F] text-stone-500 dark:text-stone-400 border-b border-[#D3CFC3] dark:border-[#27312D]">
+                          <tr>
+                            <th className="py-2 px-4 font-medium">Mag</th>
+                            <th className="py-2 px-3 font-medium">Kedalaman</th>
+                            <th className="py-2 px-3 font-medium">Koordinat</th>
+                            <th className="py-2 px-3 font-medium">Wilayah</th>
+                            <th className="py-2 px-4 font-medium">Waktu (UTC)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-200/70 dark:divide-stone-800/70">
+                          {visibleEarthquakes.slice(0, 120).map((eq) => (
+                            <tr
+                              key={eq.id}
+                              onClick={() => setSelectedEq(eq)}
+                              className={`cursor-pointer hover:bg-stone-200/40 dark:hover:bg-stone-800/40 ${
+                                selectedEq?.id === eq.id ? 'bg-teal-700/10' : ''
+                              }`}
+                            >
+                              <td className="py-2 px-4 font-mono tabular-nums font-semibold text-amber-600 dark:text-amber-400">
+                                {eq.mag.toFixed(1)}
+                              </td>
+                              <td className="py-2 px-3 font-mono tabular-nums">
+                                {eq.depth.toFixed(1)} km
+                              </td>
+                              <td className="py-2 px-3 font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                                {eq.lat.toFixed(2)}°, {eq.lon.toFixed(2)}°
+                              </td>
+                              <td className="py-2 px-3 truncate max-w-[280px]">{eq.place}</td>
+                              <td className="py-2 px-4 font-mono tabular-nums text-stone-500 dark:text-stone-400">
+                                {eq.time.slice(0, 16).replace('T', ' ')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'params' && (
+            <div className="flex-1 overflow-y-auto bg-[#FAF9F5] dark:bg-[#151A18]">
+              <ParameterPanel
+                config={config}
+                bmkgFeed={bmkgFeed}
+                verifiedOnly={verifiedOnly}
+                isFetchingBmkg={isFetchingBmkg}
+                bmkgStatus={bmkgStatus}
+                eventCount={earthquakes.length}
+                visibleCount={visibleEarthquakes.length}
+                onUpdateConfig={updateConfig}
+                onSelectPreset={(preset) => {
+                  handleSelectPreset(preset);
+                  setActiveTab('map');
+                }}
+                onChangeBmkgFeed={setBmkgFeed}
+                onChangeVerifiedOnly={setVerifiedOnly}
+                onFetchBmkg={handleFetchBmkg}
+                onImportCsv={handleImportCsv}
+              />
+            </div>
+          )}
+
+          {activeTab === 'meca' && (
+            <div className="flex-1 overflow-y-auto">
+              <FocalMechanismStudio
+                mechanisms={mechanisms}
+                selectedMecaId={selectedMeca?.id || null}
+                defaultCenter={regionCenter}
+                onSelectMechanism={(m) => setSelectedMeca(m)}
+                onAddMechanism={(m) => {
+                  setMechanisms((prev) => [...prev, m]);
+                  setSelectedMeca(m);
+                  setConfig((prev) => ({ ...prev, showFocalMechanisms: true }));
+                }}
+                onUpdateMechanism={(m) => {
+                  setMechanisms((prev) => prev.map((x) => (x.id === m.id ? m : x)));
+                  setConfig((prev) => ({ ...prev, showFocalMechanisms: true }));
+                }}
+                onDeleteMechanism={(id) => {
+                  setMechanisms((prev) => prev.filter((x) => x.id !== id));
+                  if (selectedMeca?.id === id) setSelectedMeca(null);
+                }}
+                onRequestMapPlace={(draft) => {
+                  setPendingMecaDraft(draft);
+                  setInteractionMode('place-meca');
+                  setActiveTab('map');
+                }}
+              />
+            </div>
+          )}
+
+          {activeTab === 'profile' && (
+            <div className="flex-1 overflow-y-auto">
+              <CrossSectionPanel
+                crossSection={crossSection}
+                earthquakes={earthquakes}
+                maxDepth={config.maxDepth}
+                minMag={config.minMag}
+                selectedEqId={selectedEq?.id || null}
+                onChange={setCrossSection}
+                onPickEndpoint={(end) => {
+                  setInteractionMode(end === 'A' ? 'pick-transect-a' : 'pick-transect-b');
+                  setActiveTab('map');
+                }}
+                onSelectEarthquake={(eq) => {
+                  setSelectedEq(eq);
+                  setActiveTab('map');
+                }}
+              />
+            </div>
+          )}
+
+          {activeTab === 'survey' && (
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {/* Mobile sub-switcher between Survei Lapangan and Penampang A–A' */}
+              <div className="lg:hidden flex items-center gap-2 px-4 py-2 border-b border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileSurveySubTab('field')}
+                  className={`flex-1 min-h-[38px] rounded-md text-xs font-semibold border transition-colors ${
+                    mobileSurveySubTab === 'field'
+                      ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
+                      : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                  }`}
+                >
+                  Survei GPS &amp; Analisis
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSurveySubTab('profile')}
+                  className={`flex-1 min-h-[38px] rounded-md text-xs font-semibold border transition-colors ${
+                    mobileSurveySubTab === 'profile'
+                      ? 'border-teal-700 bg-teal-700/15 text-teal-700 dark:border-teal-500 dark:text-teal-300'
+                      : 'border-[#D3CFC3] dark:border-[#27312D] text-stone-600 dark:text-stone-300'
+                  }`}
+                >
+                  Penampang A–A&apos;
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto">
+                {mobileSurveySubTab === 'profile' ? (
+                  <div className="lg:hidden">
+                    <CrossSectionPanel
+                      crossSection={crossSection}
+                      earthquakes={earthquakes}
+                      maxDepth={config.maxDepth}
+                      minMag={config.minMag}
+                      selectedEqId={selectedEq?.id || null}
+                      onChange={setCrossSection}
+                      onPickEndpoint={(end) => {
+                        setInteractionMode(end === 'A' ? 'pick-transect-a' : 'pick-transect-b');
+                        setActiveTab('map');
+                      }}
+                      onSelectEarthquake={(eq) => {
+                        setSelectedEq(eq);
+                        setActiveTab('map');
+                      }}
+                    />
+                  </div>
+                ) : null}
+
+                <div className={mobileSurveySubTab === 'profile' ? 'hidden lg:block' : 'block'}>
+                  <FieldSurveyPanel
+                    waypoints={waypoints}
+                    ruler={ruler}
+                    earthquakes={earthquakes}
+                    selectedEq={selectedEq}
+                    minMag={config.minMag}
+                    maxDepth={config.maxDepth}
+                    defaultCenter={regionCenter}
+                    onAddWaypoint={(wp) => {
+                      setWaypoints((prev) => [wp, ...prev]);
+                      setConfig((prev) => ({ ...prev, showWaypoints: true }));
+                    }}
+                    onDeleteWaypoint={(id) =>
+                      setWaypoints((prev) => prev.filter((x) => x.id !== id))
+                    }
+                    onRequestMapPickWaypoint={(draft) => {
+                      setPendingWaypointDraft(draft);
+                      setInteractionMode('pick-waypoint');
+                      setActiveTab('map');
+                    }}
+                    onChangeRuler={setRuler}
+                    onRequestPickRuler={(point) => {
+                      setInteractionMode(point === 1 ? 'pick-ruler-1' : 'pick-ruler-2');
+                      setActiveTab('map');
+                    }}
+                    onFocusCoord={(lon, lat) => {
+                      setActiveTab('map');
+                      setTimeout(() => {
+                        mapRef.current?.focusLocation(lon, lat, 10);
+                      }, 60);
+                    }}
+                    onFocusFault={(lon, lat) => {
+                      setConfig((prev) => ({ ...prev, showPlateBoundaries: true }));
+                      setActiveTab('map');
+                      setTimeout(() => {
+                        mapRef.current?.focusLocation(lon, lat, 9);
+                      }, 60);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'alerts' && (
+            <div className="flex-1 overflow-y-auto">
+              <EarthquakeAlertPanel
+                alertConfig={alertConfig}
+                region={config.region}
+                regionName={config.title}
+                alerts={alerts}
+                isCheckingNow={isCheckingAlert}
+                lastCheckedAt={lastAlertCheckAt}
+                onUpdateAlertConfig={updateAlertConfig}
+                onCheckNow={() => checkBmkgForAlerts(true)}
+                onSimulateAlert={handleSimulateAlert}
+                onMarkAllRead={() =>
+                  setAlerts((prev) => prev.map((item) => ({ ...item, read: true })))
+                }
+                onClearAlerts={() => setAlerts([])}
+                onFocusEarthquake={(eq) => {
+                  setSelectedEq(eq);
+                  setConfig((prev) => ({ ...prev, showSeismicity: true }));
+                  setActiveTab('map');
+                  setTimeout(() => {
+                    mapRef.current?.focusLocation(eq.lon, eq.lat, 8);
+                  }, 70);
+                }}
+              />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Live Seismic Alert Toast Banner */}
+      {liveBannerAlert && (
+        <div
+          role="alert"
+          className="fixed top-[calc(3.5rem+env(safe-area-inset-top,0px))] right-3 left-3 sm:left-auto sm:w-[360px] z-[700] rounded-lg border border-amber-600/60 bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md p-3 shadow-xl flex items-start gap-2.5"
+        >
+          <BellRing className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <div className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+              Gempa M {liveBannerAlert.event.mag.toFixed(1)} · {liveBannerAlert.event.place}
+            </div>
+            <div className="text-[11px] font-mono tabular-nums text-stone-600 dark:text-stone-300 mt-0.5">
+              Depth {liveBannerAlert.event.depth.toFixed(0)} km ·{' '}
+              {(liveBannerAlert.distanceKm ?? 0).toFixed(0)} km (
+              {liveBannerAlert.backAzimuthDeg ?? 0}°) · MMI ~
+              {liveBannerAlert.mmiEstimate ?? 1}
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEq(liveBannerAlert.event);
+                  setConfig((prev) => ({ ...prev, showSeismicity: true }));
+                  setActiveTab('map');
+                  setTimeout(() => {
+                    mapRef.current?.focusLocation(
+                      liveBannerAlert.event.lon,
+                      liveBannerAlert.event.lat,
+                      8
+                    );
+                  }, 70);
+                  setLiveBannerAlert(null);
+                }}
+                className="px-2.5 py-1 rounded bg-amber-600 text-[11px] font-semibold text-white"
+              >
+                Lihat di Peta
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('alerts');
+                  setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+                  setLiveBannerAlert(null);
+                }}
+                className="px-2.5 py-1 rounded border border-[#D3CFC3] dark:border-[#27312D] text-[11px] font-medium text-stone-700 dark:text-stone-300"
+              >
+                Detail Peringatan
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveBannerAlert(null)}
+            aria-label="Tutup banner gempa"
+            className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Thumb-Zone Bottom Tab Bar (Safe-area aware for Android 10–16) */}
+      <nav
+        aria-label="Navigasi ruang kerja mobile"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-[#FAF9F5]/95 dark:bg-[#151A18]/95 backdrop-blur-md border-t border-[#D3CFC3] dark:border-[#27312D]"
+      >
+        <div className="min-h-14 grid grid-cols-5 items-center">
+        {(
+          [
+            { id: 'map', label: 'Peta', icon: MapIcon },
+            { id: 'params', label: 'Param', icon: SlidersHorizontal },
+            { id: 'meca', label: 'Meca', icon: Activity },
+            { id: 'survey', label: 'Survei', icon: Compass },
+            { id: 'alerts', label: 'Alert', icon: Bell },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active =
+            activeTab === tab.id || (tab.id === 'survey' && activeTab === 'profile');
+          const isAlert = tab.id === 'alerts';
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (isAlert && unreadAlertsCount > 0) {
+                  setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+                }
+              }}
+              className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                active
+                  ? isAlert
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-teal-700 dark:text-teal-400'
+                  : 'text-stone-500 dark:text-stone-400'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] font-medium tracking-tight">{tab.label}</span>
+              {isAlert && unreadAlertsCount > 0 && (
+                <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-600 text-[9px] font-mono font-bold text-white flex items-center justify-center">
+                  {unreadAlertsCount > 9 ? '9+' : unreadAlertsCount}
+                </span>
+              )}
+              {isAlert && unreadAlertsCount === 0 && alertConfig.enabled && (
+                <span className="absolute top-2 right-3.5 w-2 h-2 rounded-full bg-teal-600 dark:bg-teal-400" />
+              )}
+            </button>
+          );
+        })}
+        </div>
+      </nav>
+
+      {/* Menu About Modal */}
+      {showAbout && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tentang TerraGMS"
+          onClick={() => setShowAbout(false)}
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-[#D3CFC3] dark:border-[#27312D] bg-[#FAF9F5] dark:bg-[#151A18] p-5 shadow-2xl text-stone-900 dark:text-stone-100"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src={appIconImg}
+                  alt="Icon TerraGMS"
+                  className="w-12 h-12 rounded-lg object-cover border border-[#D3CFC3] dark:border-[#27312D] shrink-0"
+                />
+                <div>
+                  <h2 className="font-display text-base font-bold text-stone-900 dark:text-stone-100">
+                    TerraGMS
+                  </h2>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Aplikasi Pemetaan Geofisika &amp; Seismotektonik
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAbout(false)}
+                aria-label="Tutup menu About"
+                className="p-1.5 rounded text-stone-400 hover:text-stone-700 dark:hover:text-stone-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-teal-700/30 bg-teal-700/10 p-3.5 text-center">
+              <div className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                Create by Yanuar Harry
+              </div>
+              <div className="text-xs font-semibold text-teal-700 dark:text-teal-400 mt-0.5">
+                Stasiun Geofisika Kelas I Deli Serdang
+              </div>
+              <div className="text-[11px] font-mono text-stone-600 dark:text-stone-300 mt-0.5">
+                Tahun 2026
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col gap-2 text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
+              <p>
+                Aplikasi pemetaan geofisika untuk analisis seismisitas BMKG, pemantauan
+                notifikasi gempabumi berbasis wilayah dan koordinat GPS, focal mechanism,
+                topografi DEM hillshade, penampang hiposenter, serta survei lapangan.
+              </p>
+              <div className="pt-2 border-t border-[#D3CFC3] dark:border-[#27312D] text-[11px] text-stone-500 dark:text-stone-400 flex flex-col gap-1">
+                <div>
+                  <strong className="text-stone-700 dark:text-stone-200">Katalog Gempa:</strong>{' '}
+                  BMKG Indonesia (InaTEWS QL, M ≥ 5.0, Dirasakan)
+                </div>
+                <div>
+                  <strong className="text-stone-700 dark:text-stone-200">Sesar &amp; Subduksi:</strong>{' '}
+                  PuSGeN (Irsyam et al., 2020), Supartoyo (2017), PHIVOLCS (2020) — 264 segmen
+                </div>
+                <div>
+                  <strong className="text-stone-700 dark:text-stone-200">Peta Dasar &amp; DEM:</strong>{' '}
+                  Esri World Imagery, Esri Topo/Ocean, OSM, OpenTopoMap, AWS Terrarium DEM
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAbout(false)}
+                className="min-h-[38px] px-4 rounded-md bg-teal-700 hover:bg-teal-600 text-xs font-semibold text-white transition-colors"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Honest Offline Mode Banner */}
+      {!isOnline && (
+        <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-4 z-50 flex items-center gap-2 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+          <WifiOff className="w-3.5 h-3.5" />
+          <span>Mode Offline · Menggunakan cache topografi &amp; preset</span>
+        </div>
+      )}
+    </div>
+  );
+}
