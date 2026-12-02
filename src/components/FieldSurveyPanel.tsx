@@ -285,56 +285,6 @@ export const FieldSurveyPanel: React.FC<FieldSurveyPanelProps> = ({
     return { distKm, az };
   }, [ruler]);
 
-  // Gutenberg-Richter b-value (Aki 1965 MLE) & Magnitude Histogram
-  const grStats = useMemo(() => {
-    if (filteredEqs.length < 5) {
-      return { count: filteredEqs.length, bValue: null, sigmaB: null, mc: minMag, bins: [] };
-    }
-    const dM = 0.5;
-    const binMap = new Map<number, number>();
-    for (const eq of filteredEqs) {
-      const b = Math.floor(eq.mag / dM) * dM;
-      binMap.set(b, (binMap.get(b) || 0) + 1);
-    }
-
-    const sortedBins = Array.from(binMap.entries())
-      .sort((a, b) => a[0] - b[0])
-      .map(([magBin, count]) => ({ magBin, count }));
-
-    let modeBin = minMag;
-    let maxCount = 0;
-    for (const item of sortedBins) {
-      if (item.count >= maxCount) {
-        maxCount = item.count;
-        modeBin = item.magBin;
-      }
-    }
-    const mc = Math.max(minMag, modeBin);
-    const aboveMc = filteredEqs.filter((e) => e.mag >= mc);
-    if (aboveMc.length < 5) {
-      return { count: filteredEqs.length, bValue: null, sigmaB: null, mc, bins: sortedBins };
-    }
-
-    const meanM = aboveMc.reduce((s, e) => s + e.mag, 0) / aboveMc.length;
-    const denom = meanM - (mc - 0.05);
-    const bVal = denom > 0.1 ? Math.LOG10E / denom : null;
-    let sigmaB: number | null = null;
-    if (bVal !== null) {
-      const variance =
-        aboveMc.reduce((s, e) => s + (e.mag - meanM) ** 2, 0) /
-        Math.max(1, aboveMc.length * (aboveMc.length - 1));
-      sigmaB = 2.3 * bVal * bVal * Math.sqrt(variance);
-    }
-
-    return {
-      count: filteredEqs.length,
-      bValue: bVal,
-      sigmaB,
-      mc,
-      bins: sortedBins,
-    };
-  }, [filteredEqs, minMag]);
-
   // Buffer Seismicity around Station & Office Summary
   const bufferAndCatalogStats = useMemo(() => {
     const inside = filteredEqs.filter(
@@ -869,62 +819,7 @@ export const FieldSurveyPanel: React.FC<FieldSurveyPanelProps> = ({
         )}
       </section>
 
-      {/* 04. Statistik Seismisitas & b-value Gutenberg-Richter */}
-      <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
-            Analisis Gutenberg–Richter (b-value)
-          </div>
-          <div className="text-xs font-mono tabular-nums text-[#1E40AF] dark:text-blue-400">
-            {grStats.bValue !== null
-              ? `b = ${grStats.bValue.toFixed(2)} ± ${(grStats.sigmaB ?? 0).toFixed(2)} (Mc ${grStats.mc.toFixed(1)})`
-              : `N = ${grStats.count} event`}
-          </div>
-        </div>
-
-        {grStats.bins.length > 0 ? (() => {
-          const maxC = grStats.bins.reduce((m, x) => Math.max(m, x.count), 1);
-          return (
-          <div className="w-full overflow-x-auto">
-            <div className="flex items-end gap-1.5 h-24 pt-2 border-b border-[#CBD2D9] dark:border-[#2B3544]">
-              {grStats.bins.map((b) => {
-                const pct = Math.max(8, Math.round((b.count / maxC) * 100));
-                return (
-                  <div
-                    key={b.magBin}
-                    className="flex-1 min-w-[28px] flex flex-col items-center justify-end h-full gap-1"
-                  >
-                    <span className="text-[10px] font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]">
-                      {b.count}
-                    </span>
-                    <div
-                      className="w-full rounded-t-sm bg-[#1E40AF] dark:bg-blue-500"
-                      style={{ height: `${pct}%` }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-1.5 pt-1">
-              {grStats.bins.map((b) => (
-                <div
-                  key={`lbl-${b.magBin}`}
-                  className="flex-1 min-w-[28px] text-center text-[10px] font-mono tabular-nums text-[#4B5563] dark:text-[#8B949E]"
-                >
-                  M{b.magBin.toFixed(1)}
-                </div>
-              ))}
-            </div>
-          </div>
-          );
-        })() : (
-          <div className="text-xs text-[#4B5563] dark:text-[#8B949E]">
-            Minimal 5 event seismisitas diperlukan untuk estimasi b-value Aki (1965).
-          </div>
-        )}
-      </section>
-
-      {/* 05. Parameter Sumber & Estimasi Rupture Wells & Coppersmith (1994) */}
+      {/* 04. Parameter Sumber & Estimasi Rupture Wells & Coppersmith (1994) */}
       <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">
@@ -1008,7 +903,7 @@ export const FieldSurveyPanel: React.FC<FieldSurveyPanelProps> = ({
         )}
       </section>
 
-      {/* 06. Pencari Koordinat, Sesar PuSGeN, Buffer Seismisitas & Ekspor Katalog */}
+      {/* 05. Pencari Koordinat, Sesar PuSGeN, Buffer Seismisitas & Ekspor Katalog */}
       <section className="border border-[#CBD2D9] dark:border-[#2B3544] rounded-md p-4 bg-white dark:bg-[#1B222C] flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-[#111827] dark:text-[#E6EDF3]">

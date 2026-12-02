@@ -7,6 +7,7 @@ import {
   Download,
   FileDown,
   Info,
+  Magnet,
   Map as MapIcon,
   Moon,
   SlidersHorizontal,
@@ -19,6 +20,7 @@ import { CrossSectionPanel } from './components/CrossSectionPanel';
 import { EarthquakeAlertPanel } from './components/EarthquakeAlertPanel';
 import { FieldSurveyPanel } from './components/FieldSurveyPanel';
 import { FocalMechanismStudio } from './components/FocalMechanismStudio';
+import { MagneticDimPanel } from './components/MagneticDimPanel';
 import {
   MapViewport,
   type MapInteractionMode,
@@ -58,7 +60,7 @@ import {
   triggerDeviceVibration,
 } from './utils/seismicAlertEngine';
 
-type WorkspaceTab = 'map' | 'params' | 'meca' | 'profile' | 'survey' | 'alerts';
+type WorkspaceTab = 'map' | 'params' | 'meca' | 'mag' | 'profile' | 'survey' | 'alerts';
 
 const DEFAULT_PRESET = REGION_PRESETS[0];
 const WAYPOINTS_STORAGE_KEY = 'terragmt_waypoints_v2';
@@ -646,6 +648,7 @@ export default function App() {
             [
               { id: 'map', label: 'Peta' },
               { id: 'meca', label: 'Focal Lab' },
+              { id: 'mag', label: 'MAG' },
               { id: 'profile', label: 'Penampang' },
               { id: 'survey', label: 'Survei' },
               { id: 'alerts', label: 'Peringatan' },
@@ -696,15 +699,17 @@ export default function App() {
             <Info className="w-3.5 h-3.5 text-[#1E40AF] dark:text-blue-400" />
             <span className="hidden sm:inline">About</span>
           </button>
-          <button
-            type="button"
-            onClick={handleExportPng}
-            disabled={isExportingPng}
-            className="inline-flex items-center gap-1.5 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{isExportingPng ? 'Mengekspor…' : 'Ekspor PNG'}</span>
-          </button>
+          {activeTab === 'map' && (
+            <button
+              type="button"
+              onClick={handleExportPng}
+              disabled={isExportingPng}
+              className="inline-flex items-center gap-1.5 rounded bg-[#1E40AF] hover:bg-[#1E3A8A] disabled:opacity-60 px-3.5 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{isExportingPng ? 'Mengekspor…' : 'Ekspor PNG'}</span>
+            </button>
+          )}
         </div>
         </div>
       </header>
@@ -802,7 +807,7 @@ export default function App() {
 
           {/* Active Workspace Content */}
           {activeTab === 'map' && (
-            <div className="flex-1 flex flex-col min-h-0 relative">
+            <div key="tab-map" className="tab-panel-enter flex-1 flex flex-col min-h-0 relative">
               <div className="flex-1 relative min-h-[260px] w-full">
                 <MapViewport
                   ref={mapRef}
@@ -1077,7 +1082,7 @@ export default function App() {
           )}
 
           {activeTab === 'params' && (
-            <div className="flex-1 overflow-y-auto bg-white dark:bg-[#1B222C]">
+            <div key="tab-params" className="tab-panel-enter flex-1 overflow-y-auto bg-white dark:bg-[#1B222C]">
               <ParameterPanel
                 config={config}
                 bmkgFeed={bmkgFeed}
@@ -1100,7 +1105,7 @@ export default function App() {
           )}
 
           {activeTab === 'meca' && (
-            <div className="flex-1 overflow-y-auto">
+            <div key="tab-meca" className="tab-panel-enter flex-1 overflow-y-auto">
               <FocalMechanismStudio
                 mechanisms={mechanisms}
                 selectedMecaId={selectedMeca?.id || null}
@@ -1128,8 +1133,14 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === 'mag' && (
+            <div key="tab-mag" className="tab-panel-enter flex-1 overflow-y-auto">
+              <MagneticDimPanel defaultCoord={regionCenter} />
+            </div>
+          )}
+
           {activeTab === 'profile' && (
-            <div className="flex-1 overflow-y-auto">
+            <div key="tab-profile" className="tab-panel-enter flex-1 overflow-y-auto">
               <CrossSectionPanel
                 crossSection={crossSection}
                 earthquakes={earthquakes}
@@ -1150,7 +1161,7 @@ export default function App() {
           )}
 
           {activeTab === 'survey' && (
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div key="tab-survey" className="tab-panel-enter flex-1 flex flex-col min-h-0 overflow-hidden">
               {/* Mobile sub-switcher between Survei Lapangan and Penampang A–A' */}
               <div className="lg:hidden flex items-center gap-2 px-4 py-2 border-b border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] shrink-0">
                 <button
@@ -1245,7 +1256,7 @@ export default function App() {
           )}
 
           {activeTab === 'alerts' && (
-            <div className="flex-1 overflow-y-auto">
+            <div key="tab-alerts" className="tab-panel-enter flex-1 overflow-y-auto">
               <EarthquakeAlertPanel
                 alertConfig={alertConfig}
                 region={config.region}
@@ -1340,12 +1351,13 @@ export default function App() {
         aria-label="Navigasi ruang kerja mobile"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white dark:bg-[#1B222C] border-t border-[#CBD2D9] dark:border-[#2B3544]"
       >
-        <div className="min-h-14 grid grid-cols-5 items-center">
+        <div className="min-h-14 grid grid-cols-6 items-center">
         {(
           [
             { id: 'map', label: 'Peta', icon: MapIcon },
             { id: 'params', label: 'Param', icon: SlidersHorizontal },
             { id: 'meca', label: 'Meca', icon: Activity },
+            { id: 'mag', label: 'MAG', icon: Magnet },
             { id: 'survey', label: 'Survei', icon: Compass },
             { id: 'alerts', label: 'Alert', icon: Bell },
           ] as const
@@ -1364,18 +1376,37 @@ export default function App() {
                   setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
                 }
               }}
-              className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 transition-all duration-200 ease-out active:scale-95 select-none ${
                 active
                   ? isAlert
                     ? 'text-[#B91C1C] dark:text-red-400'
                     : 'text-[#1E40AF] dark:text-blue-400'
-                  : 'text-[#4B5563] dark:text-[#8B949E]'
+                  : 'text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium tracking-tight">{tab.label}</span>
+              <span
+                className={`absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] w-7 rounded-b-full transition-all duration-200 ease-out ${
+                  active
+                    ? isAlert
+                      ? 'bg-[#B91C1C] dark:bg-red-400 opacity-100 scale-x-100'
+                      : 'bg-[#1E40AF] dark:bg-blue-400 opacity-100 scale-x-100'
+                    : 'opacity-0 scale-x-0'
+                }`}
+              />
+              <Icon
+                className={`w-5 h-5 transition-transform duration-200 ease-out ${
+                  active ? '-translate-y-0.5 scale-105' : 'translate-y-0 scale-100'
+                }`}
+              />
+              <span
+                className={`text-[10px] tracking-tight transition-all duration-200 ${
+                  active ? 'font-bold' : 'font-medium'
+                }`}
+              >
+                {tab.label}
+              </span>
               {isAlert && unreadAlertsCount > 0 && (
-                <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded bg-[#B91C1C] text-[9px] font-mono font-bold text-white flex items-center justify-center">
+                <span className="absolute top-1.5 right-2 min-w-[16px] h-4 px-1 rounded bg-[#B91C1C] text-[9px] font-mono font-bold text-white flex items-center justify-center">
                   {unreadAlertsCount > 9 ? '9+' : unreadAlertsCount}
                 </span>
               )}
