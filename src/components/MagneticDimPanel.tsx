@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Clock,
+  Compass,
   Download,
   FileSpreadsheet,
   History,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { bearingDeg } from '../utils/geodesy';
 import { isNativeAndroidRuntime, saveNativeExportFile } from '../utils/nativeAlertBridge';
+import { MagneticLocationCalc } from './MagneticLocationCalc';
 
 interface MagneticDimPanelProps {
   defaultCoord?: { lon: number; lat: number };
@@ -247,6 +249,7 @@ function formatDmsInline(dms: FormattedDms): string {
 }
 
 export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord }) => {
+  const [magSubTab, setMagSubTab] = useState<'dim' | 'calc'>('dim');
   const [form, setForm] = useState<DimFormState>(() => loadSavedDimForm(defaultCoord));
   const [history, setHistory] = useState<SavedDimSession[]>(loadSavedHistory);
   const [utcNow, setUtcNow] = useState<string>(() => getCurrentUtcTimeString());
@@ -398,6 +401,8 @@ export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord
     return {
       fixAvgDms: formatArcsecToDms(fixAvgArcsec, true),
       azimuthTargetDeg,
+      estimatedDeclinationDeg:
+        estimatedDeclinationArcsec !== null ? estimatedDeclinationArcsec / 3600 : null,
       estimatedDeclinationDms: formatArcsecToDms(estimatedDeclinationArcsec, false),
       incMeanDeg,
       protonAvgNt,
@@ -581,9 +586,11 @@ export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord
     if (isNativeAndroidRuntime()) {
       const saved = await saveNativeExportFile(fileName, 'text/csv', csvText, true);
       if (saved.ok) {
-        setStatusMsg(`CSV Form DIM tersimpan di Download (${fileName}).`);
-        return;
+        setStatusMsg(`CSV Form DIM tersimpan di ${saved.path || 'Download/TerraGMS/' + fileName}.`);
+      } else {
+        setStatusMsg(saved.error || 'Gagal menyimpan CSV ke penyimpanan Android.');
       }
+      return;
     }
 
     const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
@@ -902,9 +909,11 @@ export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord
     if (isNativeAndroidRuntime()) {
       const saved = await saveNativeExportFile(fileName, 'image/png', dataUrl, false);
       if (saved.ok) {
-        setStatusMsg(`PNG Form DIM tersimpan di Galeri/Pictures (${fileName}).`);
-        return;
+        setStatusMsg(`PNG Form DIM tersimpan di ${saved.path || 'Pictures/TerraGMS/' + fileName}.`);
+      } else {
+        setStatusMsg(saved.error || 'Gagal menyimpan PNG ke penyimpanan Android.');
       }
+      return;
     }
 
     const a = document.createElement('a');
@@ -920,8 +929,64 @@ export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord
   const metaInputCls =
     'w-full min-h-[36px] rounded border border-[#CBD2D9] dark:border-[#2B3544] bg-[#F5F6F3] dark:bg-[#141920] px-2.5 py-1 text-xs sm:text-sm text-[#111827] dark:text-[#E6EDF3] focus:outline-none focus:border-[#1E40AF] dark:focus:border-blue-400';
 
+  const initialCalcLat = Number(form.stationLat) || defaultCoord?.lat || 3.5952;
+  const initialCalcLon = Number(form.stationLon) || defaultCoord?.lon || 98.6722;
+
   return (
-    <div className="min-h-full bg-[#F5F6F3] dark:bg-[#141920] text-[#111827] dark:text-[#E6EDF3] px-3 sm:px-6 py-4 sm:py-6">
+    <div className="min-h-full bg-[#F5F6F3] dark:bg-[#141920] text-[#111827] dark:text-[#E6EDF3] flex flex-col">
+      {/* Top Sub-Window Switcher (Mirrors Survei Menu Top Bar) */}
+      <div className="sticky top-0 z-20 flex items-center gap-2 px-3 sm:px-6 py-2 border-b border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] shrink-0">
+        <button
+          type="button"
+          onClick={() => setMagSubTab('dim')}
+          className={`flex-1 sm:flex-none sm:min-w-[200px] min-h-[38px] px-3 rounded text-xs font-semibold border transition-all duration-200 inline-flex items-center justify-center gap-1.5 ${
+            magSubTab === 'dim'
+              ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300'
+              : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
+          }`}
+        >
+          <Magnet className="w-3.5 h-3.5" />
+          <span>Form Pengamatan DIM</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMagSubTab('calc')}
+          className={`flex-1 sm:flex-none sm:min-w-[220px] min-h-[38px] px-3 rounded text-xs font-semibold border transition-all duration-200 inline-flex items-center justify-center gap-1.5 ${
+            magSubTab === 'calc'
+              ? 'border-[#1E40AF] bg-[#1E40AF]/10 text-[#1E40AF] dark:border-blue-500 dark:bg-blue-500/15 dark:text-blue-300'
+              : 'border-[#CBD2D9] dark:border-[#2B3544] text-[#4B5563] dark:text-[#8B949E] hover:text-[#111827] dark:hover:text-[#E6EDF3]'
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5" />
+          <span>Medan Magnet Lokasi (GPS)</span>
+        </button>
+      </div>
+
+      {magSubTab === 'calc' ? (
+        <div key="mag-calc-view" className="tab-panel-enter px-3 sm:px-6 py-4 sm:py-6">
+          <MagneticLocationCalc
+            initialLat={initialCalcLat}
+            initialLon={initialCalcLon}
+            measuredComparison={{
+              declinationDeg: fieldSummary.estimatedDeclinationDeg,
+              inclinationDeg: fieldSummary.incMeanDeg,
+              protonTotalNt: fieldSummary.protonAvgNt,
+            }}
+            onApplyCoordToDim={(lat, lon) => {
+              setForm((prev) => ({
+                ...prev,
+                stationLat: lat.toFixed(5),
+                stationLon: lon.toFixed(5),
+              }));
+              setMagSubTab('dim');
+              setStatusMsg(
+                `Koordinat (${lat.toFixed(5)}, ${lon.toFixed(5)}) berhasil diterapkan ke Form Pengamatan DIM.`
+              );
+            }}
+          />
+        </div>
+      ) : (
+      <div key="mag-dim-view" className="tab-panel-enter px-3 sm:px-6 py-4 sm:py-6">
       <div className="max-w-5xl mx-auto space-y-5">
         {/* Top Scientific Header & Action Toolbar */}
         <div className="rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -1837,6 +1902,8 @@ export const MagneticDimPanel: React.FC<MagneticDimPanelProps> = ({ defaultCoord
           </section>
         )}
       </div>
+      </div>
+      )}
     </div>
   );
 };

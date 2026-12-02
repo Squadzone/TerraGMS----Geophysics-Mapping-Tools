@@ -159,9 +159,11 @@ export async function saveNativeExportFile(
   mimeType: string,
   data: string,
   isText = false
-): Promise<{ ok: boolean; path?: string }> {
+): Promise<{ ok: boolean; path?: string; error?: string }> {
   const { isNative, plugin } = getCapacitorBridge();
-  if (!isNative || !plugin) return { ok: false };
+  if (!isNative || !plugin) {
+    return { ok: false, error: 'Bridge Android tidak aktif' };
+  }
   try {
     const res = await plugin.saveExportFile({
       fileName,
@@ -170,7 +172,10 @@ export async function saveNativeExportFile(
       isText,
     });
     return { ok: Boolean(res?.ok), path: res?.path };
-  } catch {
-    return { ok: false };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal menyimpan file di Android',
+    };
   }
 }

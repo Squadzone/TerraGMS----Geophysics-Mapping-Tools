@@ -97,23 +97,29 @@ jobs:
               xml = f.read()
 
           perms = [
-              "android.permission.INTERNET",
-              "android.permission.ACCESS_NETWORK_STATE",
-              "android.permission.ACCESS_FINE_LOCATION",
-              "android.permission.ACCESS_COARSE_LOCATION",
-              "android.permission.FOREGROUND_SERVICE",
-              "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-              "android.permission.POST_NOTIFICATIONS",
-              "android.permission.WAKE_LOCK",
-              "android.permission.VIBRATE",
-              "android.permission.RECEIVE_BOOT_COMPLETED",
-              "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+              ("android.permission.INTERNET", None),
+              ("android.permission.ACCESS_NETWORK_STATE", None),
+              ("android.permission.ACCESS_FINE_LOCATION", None),
+              ("android.permission.ACCESS_COARSE_LOCATION", None),
+              ("android.permission.FOREGROUND_SERVICE", None),
+              ("android.permission.FOREGROUND_SERVICE_DATA_SYNC", None),
+              ("android.permission.POST_NOTIFICATIONS", None),
+              ("android.permission.WAKE_LOCK", None),
+              ("android.permission.VIBRATE", None),
+              ("android.permission.RECEIVE_BOOT_COMPLETED", None),
+              ("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", None),
+              ("android.permission.WRITE_EXTERNAL_STORAGE", '29'),
+              ("android.permission.READ_EXTERNAL_STORAGE", '32'),
+              ("android.permission.READ_MEDIA_IMAGES", None),
           ]
 
           perm_block = ""
-          for p in perms:
+          for p, max_sdk in perms:
               if p not in xml:
-                  perm_block += f'    <uses-permission android:name="{p}" />\n'
+                  if max_sdk:
+                      perm_block += f'    <uses-permission android:name="{p}" android:maxSdkVersion="{max_sdk}" />\n'
+                  else:
+                      perm_block += f'    <uses-permission android:name="{p}" />\n'
           if perm_block:
               if "    <application" in xml:
                   xml = xml.replace("    <application", perm_block + "    <application", 1)

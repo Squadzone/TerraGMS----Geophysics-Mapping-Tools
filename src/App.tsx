@@ -112,6 +112,7 @@ export default function App() {
   const [showMobilePresets, setShowMobilePresets] = useState(false);
   const [showBottomDock, setShowBottomDock] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ msg: string; isError: boolean } | null>(null);
   const [mobileSurveySubTab, setMobileSurveySubTab] = useState<'field' | 'profile'>('field');
   const [desktopBottomTab, setDesktopBottomTab] = useState<
     'profile' | 'survey' | 'catalog' | 'none'
@@ -516,11 +517,22 @@ export default function App() {
     return imported.length;
   };
 
+  useEffect(() => {
+    if (!exportNotice) return;
+    const t = window.setTimeout(() => setExportNotice(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [exportNotice]);
+
   const handleExportPng = async () => {
     if (isExportingPng) return;
     setIsExportingPng(true);
     try {
       await mapRef.current?.exportPng();
+    } catch (err) {
+      setExportNotice({
+        msg: err instanceof Error ? err.message : 'Ekspor PNG gagal dijalankan.',
+        isError: true,
+      });
     } finally {
       setIsExportingPng(false);
     }
@@ -531,6 +543,11 @@ export default function App() {
     setIsExportingPng(true);
     try {
       await mapRef.current?.exportSvg();
+    } catch (err) {
+      setExportNotice({
+        msg: err instanceof Error ? err.message : 'Ekspor SVG gagal dijalankan.',
+        isError: true,
+      });
     } finally {
       setIsExportingPng(false);
     }
@@ -833,6 +850,7 @@ export default function App() {
                   onToggleIsoseismal={() => setShowIsoseismal((v) => !v)}
                   onSelectMechanism={(m) => setSelectedMeca(m)}
                   onMapPickCoord={handleMapPickCoord}
+                  onExportStatus={(msg, isError = false) => setExportNotice({ msg, isError })}
                 />
 
                 {/* Top-Left Floating Menu Triggers (All Menus Start OFF on Launch) */}
@@ -1346,6 +1364,28 @@ export default function App() {
         </div>
       )}
 
+      {/* Export PNG/SVG Status Toast */}
+      {exportNotice && (
+        <div
+          role="status"
+          className={`fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-4 right-3 left-3 sm:left-auto sm:max-w-sm z-[750] rounded-md border p-3 shadow-xl flex items-center justify-between gap-2 text-xs font-medium ${
+            exportNotice.isError
+              ? 'border-[#B91C1C]/50 bg-white dark:bg-[#1B222C] text-[#B91C1C] dark:text-red-300'
+              : 'border-[#1E40AF]/40 bg-white dark:bg-[#1B222C] text-[#111827] dark:text-[#E6EDF3]'
+          }`}
+        >
+          <span>{exportNotice.msg}</span>
+          <button
+            type="button"
+            onClick={() => setExportNotice(null)}
+            aria-label="Tutup notifikasi ekspor"
+            className="p-1 text-[#4B5563] hover:text-[#111827] dark:text-[#8B949E] dark:hover:text-[#E6EDF3] shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Mobile Thumb-Zone Bottom Tab Bar (Safe-area aware for Android 10–16) */}
       <nav
         aria-label="Navigasi ruang kerja mobile"
@@ -1427,7 +1467,7 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-5 shadow-2xl text-[#111827] dark:text-[#E6EDF3]"
+            className="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-md border border-[#CBD2D9] dark:border-[#2B3544] bg-white dark:bg-[#1B222C] p-5 shadow-2xl text-[#111827] dark:text-[#E6EDF3]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -1471,9 +1511,10 @@ export default function App() {
               <p>
                 Aplikasi pemetaan geofisika untuk analisis seismisitas BMKG, pemantauan
                 notifikasi gempabumi berbasis wilayah dan koordinat GPS, focal mechanism,
-                topografi DEM hillshade, penampang hiposenter, serta survei lapangan.
+                pengamatan magnet bumi absolut (Form DIM &amp; kalkulator D/I/F), topografi
+                DEM hillshade, penampang hiposenter, serta survei lapangan.
               </p>
-              <div className="pt-2 border-t border-[#CBD2D9] dark:border-[#2B3544] text-[11px] text-[#4B5563] dark:text-[#8B949E] flex flex-col gap-1">
+              <div className="pt-2 border-t border-[#CBD2D9] dark:border-[#2B3544] text-[11px] text-[#4B5563] dark:text-[#8B949E] flex flex-col gap-1.5">
                 <div>
                   <strong className="text-[#111827] dark:text-[#E6EDF3]">Katalog Gempa:</strong>{' '}
                   BMKG Indonesia (InaTEWS QL, M ≥ 5.0, Dirasakan)
@@ -1483,8 +1524,20 @@ export default function App() {
                   PuSGeN (Irsyam et al., 2020), Supartoyo (2017), PHIVOLCS (2020) — 264 segmen
                 </div>
                 <div>
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Medan Magnet Bumi:</strong>{' '}
+                  NOAA / NCEI World Magnetic Model (WMM2025–2030) &amp; Form Pengamatan DIM (DI-Flux Theodolite)
+                </div>
+                <div>
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Observatorium Magnetik:</strong>{' '}
+                  Jaringan Stasiun Geomagnetik BMKG Indonesia (Tuntungan, Pelabuhan Ratu, Tondano, Kupang, Jayapura)
+                </div>
+                <div>
+                  <strong className="text-[#111827] dark:text-[#E6EDF3]">Indeks Geomagnetik (Kp):</strong>{' '}
+                  NOAA Space Weather Prediction Center (SWPC Planetary K-Index Real-Time)
+                </div>
+                <div>
                   <strong className="text-[#111827] dark:text-[#E6EDF3]">Peta Dasar &amp; DEM:</strong>{' '}
-                  Esri World Imagery, Esri Topo/Ocean, OSM, OpenTopoMap, AWS Terrarium DEM
+                  Esri World Imagery, Esri Topo/Ocean, OSM, OpenTopoMap, AWS Terrarium DEM, Natural Earth (World Atlas)
                 </div>
               </div>
             </div>

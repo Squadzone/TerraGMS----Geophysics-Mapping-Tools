@@ -244,6 +244,46 @@ async function startServer() {
     }
   });
 
+  // Live Geomagnetic Storm Kp-Index Proxy (NOAA SWPC)
+  app.get('/api/geomagnet/kp', async (_req, res) => {
+    try {
+      const raw = await fetchJsonWithTimeout(
+        'https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json',
+        8000
+      );
+      if (!Array.isArray(raw) || raw.length < 2) {
+        return res.status(502).json({ error: 'Invalid Kp index response' });
+      }
+      const entries: Array<{ timeTag: string; kp: number; aRunning: number | null }> = [];
+      for (let i = 1; i < raw.length; i++) {
+        const row = raw[i];
+        if (!Array.isArray(row) || row.length < 2) continue;
+        const kp = Number(row[1]);
+        if (!Number.isFinite(kp)) continue;
+        const aVal = row[2] !== undefined ? Number(row[2]) : NaN;
+        entries.push({
+          timeTag: String(row[0]),
+          kp,
+          aRunning: Number.isFinite(aVal) ? aVal : null,
+        });
+      }
+      const recent = entries.slice(-12);
+      const latest = recent[recent.length - 1];
+      if (!latest) {
+        return res.status(502).json({ error: 'No Kp index entries found' });
+      }
+      res.json({
+        latestKp: latest.kp,
+        latestTime: latest.timeTag,
+        entries: recent,
+        source: 'NOAA SWPC Planetary K-Index (Live)',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to fetch Kp index';
+      res.status(502).json({ error: msg });
+    }
+  });
+
   // AWS / Mapzen Terrarium Elevation Tile Proxy (Global Topography & Bathymetry)
   app.get('/api/terrain/:z/:x/:y.png', async (req, res) => {
     const z = Number(req.params.z);

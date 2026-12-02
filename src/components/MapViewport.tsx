@@ -82,6 +82,7 @@ interface MapViewportProps {
   onToggleIsoseismal?: () => void;
   onSelectMechanism: (meca: FocalMechanism | null) => void;
   onMapPickCoord: (lon: number, lat: number) => void;
+  onExportStatus?: (message: string, isError?: boolean) => void;
 }
 
 interface TileCacheEntry {
@@ -1534,6 +1535,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       onToggleIsoseismal,
       onSelectMechanism,
       onMapPickCoord,
+      onExportStatus,
     },
     ref
   ) => {
@@ -2357,30 +2359,55 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
       ref,
       () => ({
         exportPng: async () => {
-          const exportCanvas = document.createElement('canvas');
-          await renderGmtPublicationCanvas(
-            exportCanvas,
-            2,
-            config,
-            earthquakes,
-            mechanisms,
-            crossSection,
-            waypoints,
-            ruler,
-            selectedEq ?? null,
-            selectedMecaId,
-            showIsoseismal,
-            hasUserFetchedBmkg
-          );
-          const fileName = `${(config.title || 'peta_indonesia_gmt').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png`;
+          const isNative = isNativeAndroidRuntime();
+          const renderAtDpr = async (dpr: number): Promise<HTMLCanvasElement> => {
+            const c = document.createElement('canvas');
+            await renderGmtPublicationCanvas(
+              c,
+              dpr,
+              config,
+              earthquakes,
+              mechanisms,
+              crossSection,
+              waypoints,
+              ruler,
+              selectedEq ?? null,
+              selectedMecaId,
+              showIsoseismal,
+              hasUserFetchedBmkg
+            );
+            return c;
+          };
 
-          if (isNativeAndroidRuntime()) {
-            const dataUrl = exportCanvas.toDataURL('image/png');
+          let exportCanvas = await renderAtDpr(isNative ? 1.5 : 2);
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+          const baseSlug = (config.title || 'peta_indonesia_gmt')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+          const fileName = `${baseSlug || 'peta_terragms'}_${stamp}.png`;
+
+          if (isNative) {
+            let dataUrl = '';
+            try {
+              dataUrl = exportCanvas.toDataURL('image/png');
+            } catch {
+              dataUrl = '';
+            }
+            if (!dataUrl || dataUrl.length < 64) {
+              exportCanvas = await renderAtDpr(1);
+              dataUrl = exportCanvas.toDataURL('image/png');
+            }
             const res = await saveNativeExportFile(fileName, 'image/png', dataUrl, false);
             if (res.ok) {
-              alert(`Gambar PNG berhasil disimpan ke Galeri (${res.path || 'Pictures/TerraGMS/' + fileName})`);
+              onExportStatus?.(
+                `Gambar PNG disimpan ke ${res.path || 'Pictures/TerraGMS/' + fileName}`
+              );
             } else {
-              alert('Gagal menyimpan gambar PNG ke penyimpanan Android.');
+              onExportStatus?.(
+                res.error || 'Gagal menyimpan PNG. Pastikan izin penyimpanan/media diaktifkan.',
+                true
+              );
             }
             return;
           }
@@ -2402,15 +2429,17 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
                 link.href = exportCanvas.toDataURL('image/png');
                 link.click();
               }
+              onExportStatus?.(`Gambar PNG diunduh (${fileName})`);
               resolve();
             }, 'image/png');
           });
         },
         exportSvg: async () => {
+          const isNative = isNativeAndroidRuntime();
           const exportCanvas = document.createElement('canvas');
           const { w, h } = await renderGmtPublicationCanvas(
             exportCanvas,
-            1.5,
+            isNative ? 1.2 : 1.5,
             config,
             earthquakes,
             mechanisms,
@@ -2426,14 +2455,24 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <image href="${pngDataUrl}" width="${w}" height="${h}"/>
 </svg>`;
-          const fileName = `${(config.title || 'peta_indonesia_geofisika').toLowerCase().replace(/[^a-z0-9]+/g, '_')}.svg`;
+          const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+          const baseSlug = (config.title || 'peta_indonesia_geofisika')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+          const fileName = `${baseSlug || 'peta_terragms'}_${stamp}.svg`;
 
-          if (isNativeAndroidRuntime()) {
+          if (isNative) {
             const res = await saveNativeExportFile(fileName, 'image/svg+xml', svg, true);
             if (res.ok) {
-              alert(`File SVG berhasil disimpan ke ${res.path || 'Downloads/TerraGMS/' + fileName}`);
+              onExportStatus?.(
+                `File SVG disimpan ke ${res.path || 'Downloads/TerraGMS/' + fileName}`
+              );
             } else {
-              alert('Gagal menyimpan file SVG ke penyimpanan Android.');
+              onExportStatus?.(
+                res.error || 'Gagal menyimpan file SVG ke penyimpanan Android.',
+                true
+              );
             }
             return;
           }
@@ -2447,6 +2486,7 @@ export const MapViewport = forwardRef<MapViewportHandle, MapViewportProps>(
           link.click();
           document.body.removeChild(link);
           setTimeout(() => URL.revokeObjectURL(url), 15000);
+          onExportStatus?.(`File SVG diunduh (${fileName})`);
         },
         focusLocation: (lon: number, lat: number, zoom = 9) => {
           const map = mapRef.current;
