@@ -152,15 +152,108 @@ jobs:
               f.write(xml)
           PYEOF
 
-      - name: Build Debug APK with Gradle
+      - name: Configure Release Signing & Auto Versioning
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_INPUT: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$GITHUB_WORKSPACE/release-keystore.p12"
+            KEYSTORE_PATH="$GITHUB_WORKSPACE/release-keystore.p12"
+          elif [ -f "$GITHUB_WORKSPACE/android-native/signing/terragms-release.p12" ]; then
+            KEYSTORE_PATH="$GITHUB_WORKSPACE/android-native/signing/terragms-release.p12"
+          else
+            echo "::error::Keystore tidak ditemukan. Pastikan android-native/signing/terragms-release.p12 ada atau isi secret ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+
+          if [ -z "$KS_PASS" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_PASSWORD belum diatur. Buka Repo Settings -> Secrets and variables -> Actions -> New repository secret (Name: ANDROID_KEYSTORE_PASSWORD)."
+            exit 1
+          fi
+
+          KEY_ALIAS="${KEY_ALIAS_INPUT:-terragms}"
+          APP_VERSION=$(node -e "console.log(require('./package.json').version || '1.0.0')")
+          RUN_NUM="${{ github.run_number }}"
+          VERSION_CODE=$((100 + RUN_NUM))
+          VERSION_NAME="${APP_VERSION}-b${RUN_NUM}"
+
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KS_PASS" -alias "$KEY_ALIAS" >/dev/null
+
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "VERSION_NAME=$VERSION_NAME"
+          } >> "$GITHUB_ENV"
+
+          VERSION_CODE="$VERSION_CODE" VERSION_NAME="$VERSION_NAME" python3 - << 'PYEOF'
+          import os, re
+
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          ver_code = os.environ["VERSION_CODE"]
+          ver_name = os.environ["VERSION_NAME"]
+
+          content, n1 = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {ver_code}', content, count=1)
+          content, n2 = re.subn(r'versionName\s*=?\s*["\'][^"\']+["\']', f'versionName "{ver_name}"', content, count=1)
+          assert n1 == 1 and n2 == 1, f"Failed to patch versionCode/versionName in {gradle_path}"
+
+          signing_block = """    signingConfigs {
+                  release {
+                      def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+                      if (ksPath) {
+                          storeFile file(ksPath)
+                          storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                          keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "terragms"
+                          keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      }
+                  }
+              }
+          """
+
+          if "signingConfigs" not in content:
+              content, n3 = re.subn(r'(\n\s*buildTypes\s*\{)', "\n" + signing_block + r'\1', content, count=1)
+              assert n3 == 1, "Failed to inject signingConfigs before buildTypes"
+
+          if "signingConfig signingConfigs.release" not in content:
+              content, n4 = re.subn(
+                  r'(^[ \t]*buildTypes\s*\{[\s\S]*?^[ \t]*release\s*\{)',
+                  r'\1\n            signingConfig signingConfigs.release',
+                  content,
+                  count=1,
+                  flags=re.MULTILINE
+              )
+              assert n4 == 1, "Failed to inject signingConfig in buildTypes.release"
+
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(content)
+
+          print(f"Configured Release APK: versionCode={ver_code}, versionName={ver_name}")
+          PYEOF
+
+      - name: Build Signed Release APK with Gradle
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK Signature & Package Output
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --print-certs "android/app/build/outputs/apk/release/app-release.apk"
+          mkdir -p dist-apk
+          cp "android/app/build/outputs/apk/release/app-release.apk" "dist-apk/TerraGMS-v${VERSION_NAME}.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: TerraGMS-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: dist-apk/TerraGMS-*.apk
           retention-days: 30
